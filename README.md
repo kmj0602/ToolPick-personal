@@ -1,10 +1,7 @@
-# ToolPick
-GitHub의 유용한 개발 도구를 AI로 분석하고 카테고리별 Top 10을 제공하는 한국어 서비스
 # ToolPick (툴픽)
+GitHub 오픈소스 도구를 수집·분석해 카테고리별 **인기 Top 10**과 **한국어 요약**을 제공하는 웹 서비스
 
-GitHub 오픈소스 도구를 수집·분석해 카테고리별 **인기 Top 10**과 **한국어 요약**을 제공하는 웹 서비스입니다.
-
-> **개발 초기 단계** — 현재는 Spring Boot 기본 프로젝트만 생성되어 있습니다. 아래 확장 폴더와 서비스 기능은 아직 구현되지 않았습니다.
+> **개발 초기 단계** — 현재는 Spring Boot 기본 프로젝트만 생성되어 있습니다. 아래 확장 폴더와 서비스 기능은 아직 구현x
 
 ## 기술 스택
 
@@ -53,7 +50,7 @@ ToolPick/
 ### Eclipse에서 하위 패키지 생성
 
 1. `src/main/java` 아래 **`toolpick.backend` 패키지 우클릭** → **New → Package**
-2. 다음 이름으로 각각 생성합니다. (폴더명이 아니라 Java의 **전체 패키지명**으로 입력)
+2. 다음 이름으로 각각 생성. (폴더명이 아니라 Java의 **전체 패키지명**으로 입력)
 
    - `toolpick.backend.controller`
    - `toolpick.backend.service`
@@ -66,13 +63,13 @@ ToolPick/
 
 3. Flyway는 Java 패키지가 아닙니다. **`src/main/resources` 우클릭 → New → Folder → `db/migration`** 경로로 만듭니다.
 
-Eclipse가 `toolpick.backend.controller`처럼 점으로 연결해 표시해도 정상입니다. 실제 디렉터리는 `toolpick/backend/controller/`입니다. **Git은 빈 폴더를 추적하지 않으므로**, 클래스나 SQL 파일이 추가되기 전에는 GitHub ZIP에서 새 폴더가 보이지 않을 수 있습니다.
+Eclipse가 `toolpick.backend.controller`처럼 점으로 연결해 표시해도 정상. 실제 디렉터리는 `toolpick/backend/controller **Git은 빈 폴더를 추적하지 않으므로**, 클래스나 SQL 파일이 추가되기 전에는 GitHub ZIP에서 새 폴더가 보이지 않을 수 있음.
 
 ## 팀원 개발 시작 방법
 
 ### 1. GitHub에서 가져오기
 
-**지속적인 공동 개발은 ZIP보다 Git Clone을 권장**합니다. 아래 주소는 실제 저장소 URL로 변경해야 합니다.
+**지속적인 공동 개발은 ZIP보다 Git Clone을 권장**합니다. 아래 주소는 실제 저장소 URL로 변경해야 함
 
 ```powershell
 cd C:\ToolPick
@@ -92,7 +89,7 @@ ZIP으로 다운로드해도 Eclipse 개발은 가능하지만, ZIP에는 `.git`
 
 ### 3. PostgreSQL 설정 후 실행
 
-현재 `application.properties`에는 `spring.application.name=backend`만 있으므로 **DB 연결 정보를 추가로 설정해야 실행할 수 있습니다.** 로컬 PostgreSQL DB(`toolpick` 예시)를 준비한 후 PowerShell에서 다음과 같이 설정할 수 있습니다.
+현재 `application.properties`에는 `spring.application.name=backend`만 있으므로 **DB 연결 정보를 추가로 설정해야 실행할 수 있음.** 로컬 PostgreSQL DB(`toolpick` 예시)를 준비한 후 PowerShell에서 다음과 같이 설정할 수 있음.
 
 ```powershell
 $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/toolpick"
@@ -109,7 +106,7 @@ $env:SPRING_DATASOURCE_PASSWORD = "<DB_PASSWORD>"
 
 기본 포트는 `8080`, 상태 확인 주소는 `http://localhost:8080/actuator/health`입니다. 일반 API Controller가 아직 없으므로 `/`의 **404 응답은 정상적인 현상**입니다. 서버 실행 및 테스트 성공은 아직 검증되지 않았습니다.
 
-※ Eclipse에서 실행한다면 PowerShell 환경변수 대신 **Run Configuration → Environment**에도 DB 변수를 설정해야 합니다.
+※ Eclipse에서 실행한다면 PowerShell 환경변수 대신 **Run Configuration → Environment**에도 DB 변수를 설정필요
 
 ## GitHub 협업 규칙
 
@@ -144,4 +141,4 @@ git push -u origin feature/github-api
 5. [ ] Gemini 분석 및 Next.js 화면 연동
 6. [ ] 인증·배치·MCP·테스트·배포 확장
 
-**핵심 결론:** 현재 프로젝트를 그대로 가져와 이어서 개발할 수 있습니다. 위 패키지는 기능을 구현할 때 순서대로 만들면 되며, 팀 협업은 **Git Clone + 개인 브랜치 + Pull Request**를 사용합니다.
+**핵심 결론:** 현재 프로젝트를 그대로 가져와 이어서 개발할 수 있습니다. 위 패키지는 기능을 구현할 때 순서대로 만들면 되며, 팀 협업은 **Git Clone + 개인 브랜치 + Pull Request**를 사용
