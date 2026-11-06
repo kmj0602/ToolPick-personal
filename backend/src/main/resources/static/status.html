@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>ToolPick | 데이터 현황</title>
+
+    <style>
+        :root {
+            color-scheme: dark;
+
+            --background: #0b1020;
+            --surface: #131a2e;
+            --border: #27324d;
+            --text: #eef2ff;
+            --muted: #a0adc7;
+            --accent: #9d8aff;
+            --green: #72e2b3;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+
+            background:
+                radial-gradient(
+                    circle at 85% 0%,
+                    #24204a 0,
+                    transparent 32%
+                ),
+                var(--background);
+
+            color: var(--text);
+
+            font-family:
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                "Malgun Gothic",
+                sans-serif;
+
+            line-height: 1.6;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .container {
+            width: min(1100px, calc(100% - 40px));
+            margin: 0 auto;
+        }
+
+        .header {
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-inner {
+            min-height: 76px;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .logo {
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: -0.7px;
+        }
+
+        .logo span {
+            color: var(--accent);
+        }
+
+        .back-link {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .back-link:hover {
+            color: var(--text);
+        }
+
+        .main {
+            padding: 64px 0 80px;
+        }
+
+        .eyebrow {
+            color: #c5baff;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        h1 {
+            margin: 8px 0 10px;
+            font-size: clamp(30px, 5vw, 42px);
+            letter-spacing: -1px;
+        }
+
+        .description {
+            max-width: 720px;
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+
+            margin: 34px 0 20px;
+        }
+
+        .date {
+            color: #c5cde0;
+            font-size: 14px;
+        }
+
+        .button {
+            padding: 9px 15px;
+
+            border: 1px solid var(--border);
+            border-radius: 9px;
+
+            background: var(--surface);
+            color: var(--text);
+
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .button:hover {
+            border-color: var(--accent);
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .button:focus-visible,
+        .back-link:focus-visible {
+            outline: 2px solid #d0c6ff;
+            outline-offset: 3px;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .status-card {
+            min-height: 145px;
+            padding: 20px;
+
+            border: 1px solid var(--border);
+            border-radius: 14px;
+
+            background: var(--surface);
+        }
+
+        .status-label {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status-value {
+            margin-top: 10px;
+
+            color: var(--text);
+            font-size: 32px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .status-value.highlight {
+            color: var(--green);
+        }
+
+        .status-detail {
+            margin-top: 8px;
+
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .state {
+            padding: 32px 20px;
+
+            border: 1px dashed var(--border);
+            border-radius: 14px;
+
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .notice {
+            margin-top: 20px;
+            padding: 15px 17px;
+
+            border: 1px solid #393762;
+            border-radius: 10px;
+
+            background: #191a35;
+            color: #c5c2e3;
+            font-size: 13px;
+        }
+
+        .notice p {
+            margin: 0;
+        }
+
+        .notice p + p {
+            margin-top: 6px;
+        }
+
+        .footer {
+            padding: 24px 0 36px;
+
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        @media (max-width: 750px) {
+            .status-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 480px) {
+            .main {
+                padding-top: 44px;
+            }
+
+            .status-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container header-inner">
+            <a class="logo" href="/">
+                Tool<span>Pick</span>
+            </a>
+
+            <a class="back-link" href="/">
+                ← 순위 화면으로
+            </a>
+        </div>
+    </header>
+
+    <main class="container main">
+        <span class="eyebrow">DATA OVERVIEW</span>
+
+        <h1>데이터 현황</h1>
+
+        <p class="description">
+            현재 연결된 DB의 저장소 수집·AI 분석·순위 후보 현황을 확인합니다.
+        </p>
+
+        <div class="toolbar">
+            <div id="snapshot-date" class="date">
+                최근 수집일을 확인하는 중입니다.
+            </div>
+
+            <button
+                id="refresh-button"
+                class="button"
+                type="button"
+            >
+                현황 새로고침
+            </button>
+        </div>
+
+        <div
+            id="status-content"
+            aria-live="polite"
+        >
+            <div class="state">
+                데이터 현황을 불러오는 중입니다.
+            </div>
+        </div>
+
+        <div class="notice">
+            <p>
+                순위 후보는 최근 수집일과 이전 기록의 스타 수를 비교했을 때
+                현재 순위 SQL 조건을 충족하는 저장소입니다.
+            </p>
+
+            <p>
+                분석 대기와 unknown은 일부 항목이 서로 겹칠 수 있으며,
+                순위 후보 수는 실제 화면에 표시하는 최대 10개와 다를 수 있습니다.
+            </p>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            ToolPick · 데이터 수집 및 분석 현황
+        </div>
+    </footer>
+
+    <script>
+        "use strict";
+
+        const STATUS_API_URL = "/api/demo/status";
+
+        const statusContent =
+            document.getElementById("status-content");
+
+        const snapshotDate =
+            document.getElementById("snapshot-date");
+
+        const refreshButton =
+            document.getElementById("refresh-button");
+
+        function createElement(tag, className, text) {
+            const element = document.createElement(tag);
+
+            if (className) {
+                element.className = className;
+            }
+
+            if (text !== undefined && text !== null) {
+                element.textContent = String(text);
+            }
+
+            return element;
+        }
+
+        function formatCount(value) {
+            if (
+                value === null ||
+                value === undefined ||
+                value === ""
+            ) {
+                return "확인 불가";
+            }
+
+            const number = Number(value);
+
+            if (!Number.isFinite(number)) {
+                return "확인 불가";
+            }
+
+            return `${number.toLocaleString("ko-KR")}개`;
+        }
+
+        function formatDate(value) {
+            if (typeof value !== "string" || value.length < 10) {
+                return "수집 기록 없음";
+            }
+
+            return value.slice(0, 10);
+        }
+
+        function createStatusCard(
+            label,
+            value,
+            detail,
+            highlight = false
+        ) {
+            const card = createElement(
+                "article",
+                "status-card"
+            );
+
+            const labelElement = createElement(
+                "div",
+                "status-label",
+                label
+            );
+
+            const valueElement = createElement(
+                "div",
+                highlight
+                    ? "status-value highlight"
+                    : "status-value",
+                formatCount(value)
+            );
+
+            const detailElement = createElement(
+                "div",
+                "status-detail",
+                detail
+            );
+
+            card.append(
+                labelElement,
+                valueElement,
+                detailElement
+            );
+
+            return card;
+        }
+
+        function showState(message) {
+            statusContent.replaceChildren(
+                createElement("div", "state", message)
+            );
+        }
+
+        function renderStatus(data) {
+            snapshotDate.textContent =
+                `최근 수집일: ${formatDate(data.latest_snapshot_date)}`;
+
+            const grid = createElement(
+                "div",
+                "status-grid"
+            );
+
+            grid.append(
+                createStatusCard(
+                    "전체 저장소",
+                    data.total_repositories,
+                    "DB에 등록된 저장소"
+                ),
+
+                createStatusCard(
+                    "최근 수집",
+                    data.latest_snapshot_count,
+                    "최근 수집일의 스타 기록"
+                ),
+
+                createStatusCard(
+                    "분석 결과",
+                    data.analysis_record_count,
+                    "AI 분석 결과가 저장된 행"
+                ),
+
+                createStatusCard(
+                    "분석 대기",
+                    data.pending_analysis_count,
+                    "분석 결과가 없거나 요약이 없는 저장소"
+                ),
+
+                createStatusCard(
+                    "unknown",
+                    data.unknown_count,
+                    "추천 카테고리로 분류되지 않은 결과"
+                ),
+
+                createStatusCard(
+                    "순위 후보",
+                    data.ranking_eligible_count,
+                    "현재 전체 순위 조건을 충족한 저장소",
+                    true
+                )
+            );
+
+            statusContent.replaceChildren(grid);
+        }
+
+        async function loadStatus() {
+            refreshButton.disabled = true;
+
+            snapshotDate.textContent =
+                "최근 수집일을 확인하는 중입니다.";
+
+            showState("데이터 현황을 불러오는 중입니다.");
+
+            try {
+                const response = await fetch(
+                    STATUS_API_URL,
+                    {
+                        cache: "no-store"
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                if (
+                    data === null ||
+                    typeof data !== "object" ||
+                    Array.isArray(data)
+                ) {
+                    throw new Error(
+                        "예상하지 못한 API 응답 형식"
+                    );
+                }
+
+                renderStatus(data);
+
+            } catch (error) {
+                console.error(
+                    "데이터 현황 조회 실패:",
+                    error
+                );
+
+                snapshotDate.textContent =
+                    "최근 수집일을 확인하지 못했습니다.";
+
+                showState(
+                    "데이터 현황을 불러오지 못했습니다. "
+                        + "백엔드 서버와 현황 API를 확인해 주세요."
+                );
+
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        refreshButton.addEventListener(
+            "click",
+            loadStatus
+        );
+
+        loadStatus();
+    </script>
+</body>
+</html>
