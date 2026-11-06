@@ -1,0 +1,21 @@
+name: Actions 진단
+
+on:
+  push:
+    branches:
+      - myungjun
+    paths:
+      - ".github/workflows/actions-diagnostic.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 실행 확인
+        run: echo "GitHub Actions is working."
