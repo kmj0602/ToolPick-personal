@@ -5,7 +5,7 @@ on:
   # GitHub Actions 화면에서 직접 실행할 수 있습니다.
   workflow_dispatch:
 
-  # 매일 한국 시간 오전 3시
+  # 매일 한국 시간 오전 3시 17분
   # UTC 전날 18시 17분 = 한국 시간 다음 날 오전 3시 17분
   schedule:
   - cron: "17 18 * * *"
