@@ -28,11 +28,8 @@ import toolpick.backend.service.BatchExecutionService;
  * GitHub 저장소 정보와 날짜별 스타 수를 수집하는 수동 배치입니다.
  *
  * 수집 대상:
- * 1. 총 스타 상위 후보 최대 10개
- * 2. 최근 생성·활동 조건에 맞는 후보 최대 30개
- * 3. 분야별 후보 8개 분야에서 각각 최대 20개
- * 4. 검색 결과에 없지만 DB에서 기존에 추적하던 저장소
- * 검색 후보는 중복 제거 전 최대 200개이며, 기존 추적 대상은 별도입니다.
+ * 최근 및 분야별 검색 결과에서 신규 저장소를 하루 최대 10개 선택합니다.
+ * 기존에 저장된 저장소는 별도로 계속 추적합니다.
  *
  * 실행 조건:
  * toolpick.collection.enabled=true
@@ -51,7 +48,7 @@ public class GitHubCollectionBatch implements ApplicationRunner {
     private static final int PAGE_SIZE = 100;
     private static final int POPULAR_LIMIT = 10;
     private static final int RECENT_LIMIT = 30;
-    private static final int TOPIC_LIMIT = 20;
+    private static final int TOPIC_LIMIT = 100;
 
     // topic은 검색용 힌트이며, Gemini의 최종 분류와 다를 수 있습니다.
     private static final List<TopicGroup> DISCOVERY_TOPICS = List.of(
@@ -75,11 +72,15 @@ public class GitHubCollectionBatch implements ApplicationRunner {
     @Value("${toolpick.collection.discovery.pushed-within-days:30}")
     private int pushedWithinDays;
 
-    @Value("${toolpick.collection.discovery.min-stars:100}")
+    @Value("${toolpick.collection.discovery.min-stars:30}")
     private int discoveryMinStars;
 
     @Value("${toolpick.collection.discovery.max-results:100}")
     private int discoveryMaxResults;
+
+    // 같은 날짜의 첫 스냅샷을 기준으로 신규 등록량을 제한합니다.
+    @Value("${toolpick.collection.discovery.daily-new-limit:10}")
+    private int dailyNewLimit;
 
     // 기존 저장소는 GraphQL 요청 하나에 최대 50개씩 조회
     private static final int GRAPHQL_CHUNK_SIZE = 50;
@@ -189,6 +190,8 @@ public class GitHubCollectionBatch implements ApplicationRunner {
         // 다른 페이지나 조건으로 자동 보충하지 않습니다.
         // discovery.enabled=false면 신규 검색과 분야별 검색이 모두 꺼집니다.
         List<Map<String, Object>> topicCandidates = new ArrayList<>();
+        List<List<Map<String, Object>>> candidateGroups = new ArrayList<>();
+        candidateGroups.add(recent);
         if (discoveryEnabled) {
             for (TopicGroup group : DISCOVERY_TOPICS) {
                 String topicQuery =
@@ -200,33 +203,66 @@ public class GitHubCollectionBatch implements ApplicationRunner {
                     fetchRepositories(topicQuery, 1), TOPIC_LIMIT
                 );
                 topicCandidates.addAll(selected);
+                candidateGroups.add(selected);
                 log.info("분야별 후보 검색: 분야={}, topic={}, 선택={}개",
                     group.category(), group.topic(), selected.size());
             }
         }
 
-        // 할당량은 중복 제거 전 상한입니다. 부족분은 자동 보충하지 않습니다.
+        if (dailyNewLimit < 0) {
+            throw new IllegalStateException("일일 신규 저장소 상한은 0 이상이어야 합니다.");
+        }
+
+        // 기존 저장소와 새 후보를 GitHub ID로 구분합니다.
+        Set<Long> existingIds = new HashSet<>();
+        collectionRepository.findAllRepositories().forEach(row -> existingIds.add(row.githubId()));
+
+        // 이미 오늘 처음 기록한 저장소도 상한에 포함합니다.
+        Integer alreadyDiscovered = jdbcTemplate.queryForObject("""
+            SELECT COUNT(*) FROM (
+                SELECT repo_id
+                FROM star_snapshot
+                GROUP BY repo_id
+                HAVING MIN(snapshot_date) = ?
+            ) AS first_snapshots
+            """, Integer.class, snapshotDate);
+        int todayCount = alreadyDiscovered == null ? 0 : alreadyDiscovered;
+        int remaining = Math.max(0, dailyNewLimit - todayCount);
+
         Map<Long, Map<String, Object>> unique = new LinkedHashMap<>();
+        // 인기 후보 중 기존 저장소는 검색 결과를 이용해 갱신합니다.
+        // 기존 저장소 전체는 뒤의 GraphQL 추적 경로에서 누락 없이 처리합니다.
         for (Map<String, Object> item : popular) {
-            putUniqueRepository(unique, item);
+            Map<Long, Map<String, Object>> one = new LinkedHashMap<>();
+            putUniqueRepository(one, item);
+            Long id = one.keySet().iterator().next();
+            if (existingIds.contains(id)) {
+                unique.putIfAbsent(id, item);
+            }
         }
-        for (Map<String, Object> item : recent) {
-            putUniqueRepository(unique, item);
-        }
-        for (Map<String, Object> item : topicCandidates) {
-            putUniqueRepository(unique, item);
+
+        // 최근 후보와 분야별 후보를 번갈아 살펴 편중을 줄입니다.
+        // 이미 DB에 존재하거나 다른 검색에서 선택된 후보는 건너뜁니다.
+        int selectedNew = 0;
+        for (int index = 0; index < PAGE_SIZE && selectedNew < remaining; index++) {
+            for (List<Map<String, Object>> group : candidateGroups) {
+                if (index >= group.size() || selectedNew >= remaining) {
+                    continue;
+                }
+                Map<String, Object> item = group.get(index);
+                Map<Long, Map<String, Object>> one = new LinkedHashMap<>();
+                putUniqueRepository(one, item);
+                Long id = one.keySet().iterator().next();
+                if (!existingIds.contains(id) && !unique.containsKey(id)) {
+                    unique.put(id, item);
+                    selectedNew++;
+                }
+            }
         }
         List<Map<String, Object>> repositories = new ArrayList<>(unique.values());
-        int selectedCount = popular.size() + recent.size() + topicCandidates.size();
-        log.info("검색 후보: 인기={}개, 신규={}개, 분야별={}개, 중복={}개, 최종={}개",
-            popular.size(), recent.size(), topicCandidates.size(),
-            selectedCount - repositories.size(), repositories.size());
-
-        if (repositories.isEmpty()) {
-            throw new IllegalStateException(
-                "GitHub 검색 결과가 비어 있어 저장을 중단합니다."
-            );
-        }
+        log.info("신규 발견 상한: 오늘 기수집={}개, 이번 선택={}개, 목표={}개, 검색 저장={}개",
+            todayCount, selectedNew, dailyNewLimit, repositories.size());
+        // 신규 후보가 없더라도 기존 저장소 추적은 계속합니다.
 
         // 2. 이번 검색 결과의 GitHub 저장소 ID를 모읍니다.
         Set<Long> searchedGithubIds =

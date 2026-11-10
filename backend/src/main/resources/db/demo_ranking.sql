@@ -1,6 +1,4 @@
--- 가장 최근 수집일을 기준으로 최대 7일간의 스타 변화를 조회합니다.
--- 비교 기간이 7일보다 짧으면 실제 비교 일수를 함께 표시합니다.
-
+-- 최신 스냅샷과 정확히 7일 전 스냅샷의 순변화를 비교합니다.
 WITH latest_date AS (
     SELECT MAX(snapshot_date) AS target_date
     FROM star_snapshot
@@ -23,17 +21,9 @@ JOIN repo AS r
     ON r.id = current_snapshot.repo_id
 JOIN demo_repo_classification AS c
     ON c.repo_id = r.id
-JOIN LATERAL (
-    SELECT
-        previous_snapshot.snapshot_date,
-        previous_snapshot.stars
-    FROM star_snapshot AS previous_snapshot
-    WHERE previous_snapshot.repo_id = current_snapshot.repo_id
-      AND previous_snapshot.snapshot_date >= current_snapshot.snapshot_date - 7
-      AND previous_snapshot.snapshot_date < current_snapshot.snapshot_date
-    ORDER BY previous_snapshot.snapshot_date ASC
-    LIMIT 1
-) AS base ON TRUE
+JOIN star_snapshot AS base
+    ON base.repo_id = current_snapshot.repo_id
+   AND base.snapshot_date = current_snapshot.snapshot_date - 7
 WHERE current_snapshot.stars - base.stars > 0
   AND c.category_slug <> 'unknown'
   AND c.summary_ko IS NOT NULL
