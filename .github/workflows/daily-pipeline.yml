@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
   # 매일 한국 시간 오전 3시
-  # UTC 전날 18시 = 한국 시간 다음 날 오전 3시
+  # UTC 전날 18시 17분 = 한국 시간 다음 날 오전 3시 17분
   schedule:
   - cron: "17 18 * * *"
 
