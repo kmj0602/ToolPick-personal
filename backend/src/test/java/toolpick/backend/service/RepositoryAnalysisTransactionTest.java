@@ -161,6 +161,15 @@ class RepositoryAnalysisTransactionTest {
             """
         );
 
+        jdbcTemplate.execute("""
+            CREATE TEMP TABLE analysis_retry (
+                repo_id BIGINT PRIMARY KEY, failure_count INTEGER NOT NULL,
+                error_type VARCHAR(40) NOT NULL, status VARCHAR(16) NOT NULL,
+                last_failed_at TIMESTAMPTZ NOT NULL, next_retry_at TIMESTAMPTZ,
+                updated_at TIMESTAMPTZ NOT NULL
+            )
+            """);
+
         // 테스트 전용 저장소와 실행 이력입니다.
         jdbcTemplate.update(
             """
@@ -310,4 +319,33 @@ class RepositoryAnalysisTransactionTest {
         assertEquals(0, classificationCount);
         assertEquals(0, analyzedCount);
     }
+    @Test
+    void 형식_오류를_기록하고_다른_저장소를_처리한다() {
+        jdbcTemplate.update("INSERT INTO repo (id, full_name, description) VALUES (2, 'example/good', 'good')");
+        when(gitHubReadmeClient.fetchReadme("example/good")).thenReturn("README");
+        when(geminiClient.generateText(org.mockito.ArgumentMatchers.anyString()))
+            .thenReturn("잘못된 응답", "dev-tools\n도구입니다.");
+        assertThrows(IllegalStateException.class,
+            () -> analysisService.classifyPendingRepositories(2, 1L));
+        assertEquals("WAITING", jdbcTemplate.queryForObject(
+            "SELECT status FROM analysis_retry WHERE repo_id = 1", String.class));
+        assertEquals(1, jdbcTemplate.queryForObject(
+            "SELECT analyzed_count FROM batch_execution WHERE id = 1", Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM demo_repo_classification WHERE repo_id = 2", Integer.class));
+        assertEquals(0, analysisService.classifyPendingRepositories(1, 1L));
+    }
+
+    @Test
+    void 재시도_성공시_결과와_해결상태를_함께_저장한다() {
+        jdbcTemplate.update("""
+            INSERT INTO analysis_retry VALUES
+                (1, 1, 'INVALID_ANALYSIS', 'WAITING', CURRENT_TIMESTAMP,
+                 CURRENT_TIMESTAMP - INTERVAL '1 minute', CURRENT_TIMESTAMP)
+            """);
+        assertEquals(1, analysisService.classifyPendingRepositories(1, 1L));
+        assertEquals("RESOLVED", jdbcTemplate.queryForObject(
+            "SELECT status FROM analysis_retry WHERE repo_id = 1", String.class));
+    }
+
 }

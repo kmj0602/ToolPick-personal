@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -14,6 +17,8 @@ import toolpick.backend.integration.GitHubReadmeClient;
 
 @Service
 public class RepositoryAnalysisService {
+
+    private static final Logger log = LoggerFactory.getLogger(RepositoryAnalysisService.class);
 
     /**
      * Gemini가 반환할 수 있는 카테고리 식별자입니다.
@@ -238,6 +243,7 @@ public class RepositoryAnalysisService {
         	    -- 이미 분석한 저장소인지 확인합니다.
         	    LEFT JOIN demo_repo_classification AS c
         	        ON c.repo_id = r.id
+                LEFT JOIN analysis_retry AS retry ON retry.repo_id = r.id
 
         	    CROSS JOIN latest_date AS latest
 
@@ -260,8 +266,9 @@ public class RepositoryAnalysisService {
         	    ) AS base ON TRUE
 
         	    -- 미분석 저장소와 요약이 없는 기존 결과를 선택합니다.
-        	    WHERE c.repo_id IS NULL
-        	       OR c.summary_ko IS NULL
+        	    WHERE (c.repo_id IS NULL OR c.summary_ko IS NULL)
+                  AND (retry.repo_id IS NULL OR retry.status = 'RESOLVED'
+                       OR (retry.status = 'WAITING' AND retry.next_retry_at <= CURRENT_TIMESTAMP))
 
         	    -- 비교 가능한 저장소를 먼저, 스타 증가량이 높은 순으로 선택합니다.
         	    ORDER BY
@@ -275,72 +282,86 @@ public class RepositoryAnalysisService {
         	);
 
         int completed = 0;
+        int failed = 0;
+        int attempted = 0;
 
         for (Long repoId : repoIds) {
-
-            // 두 번째 저장소부터 요청 간격을 둡니다.
-            if (completed > 0) {
+            if (attempted > 0) {
                 try {
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-
-                    throw new IllegalStateException(
-                        "분석 대기 중 작업이 중단되었습니다.",
-                        e
-                    );
+                    throw new IllegalStateException("분석 대기 중 작업이 중단되었습니다.", e);
                 }
             }
-
+            attempted++;
+            RepositoryAnalysis result;
             try {
-                if (executionId == null) {
-                    // 기존 단독 호출은 기존 동작을 유지합니다.
-                    classifyAndSaveRepository(repoId);
-                } else {
-                    // 네트워크 호출은 DB 트랜잭션을 열기 전에 수행합니다.
-                    RepositoryAnalysis result = analyzeRepository(repoId);
-                    transactionTemplate.executeWithoutResult(status -> {
-                        saveAnalysis(repoId, result);
-                        batchExecutionRepository.incrementAnalysisCount(executionId);
-                    });
-                }
-                completed++;
-
-                System.out.printf(
-                    "분석 및 저장 완료: %d/%d개, repoId=%d%n",
-                    completed,
-                    repoIds.size(),
-                    repoId
-                );
-
-            } catch (
-                org.springframework.web.client.HttpClientErrorException
-                    .TooManyRequests e
-            ) {
-                // GitHub 또는 Gemini에서 429를 반환하면 중단합니다.
-                System.out.printf(
-                    "API 사용 제한으로 분석을 중단합니다. "
-                        + "완료=%d개, 처리하지 못한 repoId=%d%n",
-                    completed,
-                    repoId
-                );
-
-                // 배치에서 성공 완료로 표시하지 않도록 예외를 다시 전달합니다.
-                throw e;
-
-            } catch (RuntimeException e) {
-                // 상세 응답 본문은 출력하지 않고 실패 지점만 남깁니다.
-                System.err.printf(
-                    "분석 중단: 완료=%d개, 처리하지 못한 repoId=%d, 오류 종류=%s%n",
-                    completed,
-                    repoId,
-                    e.getClass().getSimpleName()
-                );
+                // 네트워크 호출은 DB 트랜잭션 밖에서 수행합니다.
+                result = analyzeRepository(repoId);
+            } catch (InvalidAnalysisException e) {
+                recordFailure(repoId, "INVALID_ANALYSIS");
+                failed++;
+                log.warn("분석 결과 형식 오류: repoId={}, 다른 저장소 처리 계속", repoId);
+                continue;
+            } catch (HttpClientErrorException.TooManyRequests e) {
+                log.warn("API 사용 제한으로 중단: repoId={}, 성공={}", repoId, completed);
                 throw e;
             }
+
+            // 결과 저장, 재시도 상태, 진행 건수는 함께 커밋합니다.
+            transactionTemplate.executeWithoutResult(status -> {
+                saveAnalysis(repoId, result);
+                jdbcTemplate.update("""
+                    UPDATE analysis_retry SET status = 'RESOLVED', next_retry_at = NULL,
+                        updated_at = CURRENT_TIMESTAMP WHERE repo_id = ?
+                    """, repoId);
+                if (executionId != null) {
+                    batchExecutionRepository.incrementAnalysisCount(executionId);
+                }
+            });
+            completed++;
+            log.info("분석 및 저장 완료: repoId={}, 성공={}, 시도={}", repoId, completed, attempted);
         }
 
+        log.info("분석 처리 종료: 시도={}, 성공={}, 개별 실패={}", attempted, completed, failed);
+        if (failed > 0) {
+            // 실패한 저장소가 있으면 기존 이력 모델에서 성공으로 오인하지 않습니다.
+            throw new PartialAnalysisFailureException(failed);
+        }
         return completed;
+    }
+
+    private void recordFailure(long repoId, String type) {
+        // 세 번 연속 실패하면 자동 재시도를 멈추고 사람이 원인을 확인합니다.
+        jdbcTemplate.update("""
+            INSERT INTO analysis_retry
+                (repo_id, failure_count, error_type, status, last_failed_at, next_retry_at, updated_at)
+            VALUES (?, 1, ?, 'WAITING', CURRENT_TIMESTAMP,
+                    CURRENT_TIMESTAMP + INTERVAL '1 hour', CURRENT_TIMESTAMP)
+            ON CONFLICT (repo_id) DO UPDATE SET
+                failure_count = CASE WHEN analysis_retry.status = 'RESOLVED' THEN 1
+                                     ELSE analysis_retry.failure_count + 1 END,
+                error_type = EXCLUDED.error_type,
+                status = CASE WHEN analysis_retry.status <> 'RESOLVED'
+                                   AND analysis_retry.failure_count + 1 >= 3
+                              THEN 'EXHAUSTED' ELSE 'WAITING' END,
+                last_failed_at = CURRENT_TIMESTAMP,
+                next_retry_at = CASE WHEN analysis_retry.status <> 'RESOLVED'
+                                          AND analysis_retry.failure_count + 1 >= 3
+                                     THEN NULL ELSE CURRENT_TIMESTAMP + INTERVAL '1 hour' END,
+                updated_at = CURRENT_TIMESTAMP
+            """, repoId, type);
+    }
+
+    private static class InvalidAnalysisException extends IllegalStateException {
+        InvalidAnalysisException(String message) { super(message); }
+    }
+
+    private static class PartialAnalysisFailureException extends IllegalStateException {
+        PartialAnalysisFailureException(int count) {
+            super("일부 저장소 분석 실패: " + count + "개");
+        }
     }
 
     /**
@@ -443,7 +464,7 @@ public class RepositoryAnalysisService {
         String[] lines = response.split("\\R", 2);
 
         if (lines.length < 2) {
-            throw new IllegalStateException(
+            throw new InvalidAnalysisException(
                 "Gemini가 카테고리와 요약을 두 줄로 반환하지 않았습니다."
             );
         }
@@ -452,13 +473,13 @@ public class RepositoryAnalysisService {
         String summary = lines[1].strip();
 
         if (!ALLOWED_CATEGORIES.contains(category)) {
-            throw new IllegalStateException(
+            throw new InvalidAnalysisException(
                 "Gemini가 허용되지 않은 카테고리 형식을 반환했습니다."
             );
         }
 
         if (summary.isBlank()) {
-            throw new IllegalStateException(
+            throw new InvalidAnalysisException(
                 "Gemini가 한국어 요약을 반환하지 않았습니다."
             );
         }
