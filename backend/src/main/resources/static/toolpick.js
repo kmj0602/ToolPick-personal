@@ -97,7 +97,7 @@ async function ranking() {
             a.href=detailURL(item.full_name,'ranking');
             const rank=node('span','rank',String(i+1).padStart(2,'0'));
             const body=node('div');
-            body.append(node('div','name',item.full_name),node('p','description',item.summary_ko||'한국어 요약이 없습니다.'),node('div','meta',labels[item.category_slug]||item.category_slug||'미분류'));
+            body.append(node('div','name',item.full_name),node('p','description',item.summary_ko||'한국어 요약이 없습니다.'),node('div','meta',labels[item.category_slug]||item.category_slug||'미분류'),node('span','row-action','상세 보기 →'));
             const value=node('span','value',`+${fmt(item.star_change)}`);
             value.append(node('small','','7일 스타 순변화'));
             a.append(rank,body,value);
@@ -128,59 +128,138 @@ async function ranking() {
     load();
 }
 async function discovery() {
-    try {
-        const data=await getJSON('/api/demo/discovery');
-        const list=$('list');
+    const list = $('list');
+    const message = $('message');
+    const search = $('discovery-search');
+    const retry = $('discovery-retry');
+    let rows = [];
+
+    function render() {
+        const query = search.value.trim().toLocaleLowerCase();
+        const filtered = rows.filter(item =>
+            [item.fullName, item.summaryKo].some(value =>
+                String(value || '').toLocaleLowerCase().includes(query)
+            )
+        );
         list.replaceChildren();
-        $('message').textContent=data.repositories.length?'':'표시할 신규 발견 저장소가 없습니다.';
-        $('message').hidden=data.repositories.length>0;
-        for(const item of data.repositories) {
-            const li=node('li');
-            const a=node('a','row discovery-row');
-            a.href=detailURL(item.fullName,'discovery');
-            const body=node('div');
-            body.append(node('div','name',item.fullName),node('p','description',item.summaryKo||'AI 분석을 기다리고 있습니다.'),node('div','meta',`ToolPick 첫 수집 ${item.firstSeen||'정보 없음'} · 주간 비교 기록 확인 중`));
-            const value=node('span','value',`★ ${fmt(item.stars)}`);
-            value.append(node('small','','현재 스타'));
-            a.append(body,value);
-            li.append(a);
+        message.hidden = filtered.length > 0;
+        message.textContent = rows.length
+            ? '현재 목록에서 검색 결과가 없습니다.'
+            : '표시할 신규 발견 저장소가 없습니다.';
+
+        for (const item of filtered) {
+            const li = node('li');
+            const link = node('a', 'row discovery-row');
+            link.href = detailURL(item.fullName, 'discovery');
+            const body = node('div');
+            body.append(
+                node('div', 'name', item.fullName),
+                node('p', 'description', item.summaryKo || '한국어 요약이 없습니다.'),
+                node('div', 'meta', `ToolPick 첫 수집 ${item.firstSeen || '정보 없음'} · 7일 전 기록 없음`),
+                node('span', 'row-action', '상세 보기 →')
+            );
+            const value = node('span', 'value', `★ ${fmt(item.stars)}`);
+            value.append(node('small', '', '마지막 수집 스타'));
+            link.append(body, value);
+            li.append(link);
             list.append(li);
         }
-    } catch {
-        $('message').textContent='신규 발견 목록을 불러오지 못했습니다.';
     }
+
+    async function load() {
+        rows = [];
+        list.replaceChildren();
+        retry.hidden = true;
+        search.disabled = true;
+        message.hidden = false;
+        message.textContent = '신규 발견 저장소를 불러오는 중입니다.';
+        try {
+            const data = await getJSON('/api/demo/discovery');
+            if (!data || !Array.isArray(data.repositories)) throw new Error('Invalid response');
+            rows = data.repositories;
+            search.disabled = false;
+            render();
+        } catch {
+            message.textContent = '신규 발견 목록을 불러오지 못했습니다. 다시 시도해 주세요.';
+            retry.hidden = false;
+        }
+    }
+
+    search.addEventListener('input', render);
+    retry.addEventListener('click', load);
+    await load();
 }
+
 async function detail() {
-    const q=new URLSearchParams(location.search),name=q.get('name'),from=q.get('from');
-    $('back').href=from==='discovery'?'/discovery.html':'/';
-    if(!name) {
-        $('detail').textContent='저장소 이름이 없습니다.';
+    const query = new URLSearchParams(location.search);
+    const name = query.get('name');
+    const fromDiscovery = query.get('from') === 'discovery';
+    const back = $('back');
+    const box = $('detail');
+
+    back.href = fromDiscovery ? '/discovery.html' : '/';
+    back.textContent = fromDiscovery ? '← 신규 발견으로 돌아가기' : '← 주간 순위로 돌아가기';
+
+    if (!name) {
+        box.textContent = '저장소 이름이 없습니다. 목록에서 저장소를 선택해 주세요.';
         return;
     }
+
     try {
-        const r=await getJSON('/api/demo/repository?name='+encodeURIComponent(name));
-        const box=$('detail');
+        const r = await getJSON('/api/demo/repository?name=' + encodeURIComponent(name));
         box.replaceChildren();
-        box.append(node('span','badge',labels[r.categorySlug]||r.categorySlug||'미분류'),node('h1','',r.fullName),node('p','detail-summary',r.summaryKo||'AI 분석 결과가 아직 없습니다.'));
-        const metrics=node('div','metrics');
-        for(const [label,value] of [['현재 스타',fmt(r.currentStars)],['7일 스타 순변화',r.weeklyChange===null?'비교 기록 부족':(r.weeklyChange>0?'+':'')+fmt(r.weeklyChange)]]) {
-            const m=node('div','metric');
-            m.append(node('span','',label),node('strong','',value));
-            metrics.append(m);
+        box.append(
+            node('span', 'badge', labels[r.categorySlug] || r.categorySlug || '미분류'),
+            node('h1', '', r.fullName)
+        );
+
+        const summary = node('section', 'detail-section');
+        summary.append(
+            node('h2', 'detail-heading', 'AI 한국어 요약'),
+            node('p', 'detail-summary', r.summaryKo || 'AI 분석 결과가 아직 없습니다.')
+        );
+        box.append(summary);
+
+        const metrics = node('div', 'metrics');
+        const weekly = r.weeklyChange == null
+            ? '비교 기록 부족'
+            : (r.weeklyChange > 0 ? '+' : '') + fmt(r.weeklyChange);
+        for (const [label, value] of [
+            ['마지막 수집 스타', fmt(r.currentStars)],
+            ['7일 스타 순변화', weekly]
+        ]) {
+            const metric = node('div', 'metric');
+            metric.append(node('span', '', label), node('strong', '', value));
+            metrics.append(metric);
         }
-        box.append(metrics,node('p','hint',r.startDate?`스냅샷 비교: ${r.startDate} ~ ${r.latestDate}`:`7일 전 또는 최신 스냅샷이 없습니다. 마지막 수집일: ${r.latestDate||'정보 없음'}`),node('p','hint',`ToolPick 첫 수집일: ${r.firstSeen||'정보 없음'} · GitHub 생성일과 다릅니다.`));
-        const url=safeGitHub(r.htmlUrl);
-        if(url) {
-            const a=node('a','primary','GitHub 저장소 방문 ↗');
-            a.href=url;
-            a.target='_blank';
-            a.rel='noopener noreferrer';
-            box.append(a);
+        box.append(metrics);
+
+        const dates = node('div', 'detail-dates');
+        dates.append(
+            node('p', '', r.startDate && r.latestDate
+                ? `스냅샷 비교: ${r.startDate} ~ ${r.latestDate}`
+                : `비교 기록 부족 · 마지막 수집일: ${r.latestDate || '정보 없음'}`),
+            node('p', '', `ToolPick 첫 수집일: ${r.firstSeen || '정보 없음'} · GitHub 생성일과 다릅니다.`),
+            node('p', '', '표시된 스타 수는 실시간이 아닌 수집 시점의 값입니다.')
+        );
+        box.append(dates);
+
+        const url = safeGitHub(r.htmlUrl);
+        if (url) {
+            const link = node('a', 'primary detail-github', 'GitHub 저장소 방문 ↗');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            box.append(link);
+            box.append(node('p', 'detail-link-note', '새 탭에서 GitHub 저장소가 열립니다.'));
+        } else {
+            box.append(node('p', 'detail-link-note', '유효한 GitHub 주소를 확인할 수 없습니다.'));
         }
     } catch {
-        $('detail').textContent='저장소 정보를 불러오지 못했습니다. 서버 상태와 저장소 이름을 확인해 주세요.';
+        box.textContent = '저장소 정보를 불러오지 못했습니다. 서버 상태와 저장소 이름을 확인해 주세요.';
     }
 }
+
 const page=document.body.dataset.page;
 if(page==='ranking') {
     status();
