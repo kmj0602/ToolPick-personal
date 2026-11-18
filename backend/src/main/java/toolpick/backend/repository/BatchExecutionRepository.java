@@ -1,5 +1,6 @@
 package toolpick.backend.repository;
 
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -41,12 +42,14 @@ public class BatchExecutionRepository {
         if (changed != 1) throw new IllegalStateException("분석 진행 이력 갱신 실패: id=" + id);
     }
 
-    public void fail(long id, String errorType) {
-        int changed = jdbcTemplate.update("""
+    public Integer fail(long id, String errorType) {
+        List<Integer> analyzedCounts = jdbcTemplate.queryForList("""
             UPDATE batch_execution
             SET status = 'FAILED', finished_at = CURRENT_TIMESTAMP, error_type = ?
             WHERE id = ? AND status = 'RUNNING'
-            """, errorType, id);
-        if (changed != 1) throw new IllegalStateException("배치 실패 이력 갱신 실패: id=" + id);
+            RETURNING analyzed_count
+            """, Integer.class, errorType, id);
+        if (analyzedCounts.size() != 1) throw new IllegalStateException("배치 실패 이력 갱신 실패: id=" + id);
+        return analyzedCounts.getFirst();
     }
 }
