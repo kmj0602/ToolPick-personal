@@ -10,6 +10,8 @@ public record DemoStatusResponse(
     long analysis_record_count,
     long pending_analysis_count,
     long unknown_count,
-    long ranking_eligible_count
+    long ranking_eligible_count,
+    long stale_batch_count,
+    Long oldest_stale_batch_id
 ) {
 }

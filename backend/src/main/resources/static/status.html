@@ -470,6 +470,22 @@
             );
 
             statusContent.replaceChildren(grid);
+
+            const staleBatchCount = data.stale_batch_count;
+            if (Number.isSafeInteger(staleBatchCount) && staleBatchCount > 0) {
+                const notice = createElement("div", "notice");
+                const count = staleBatchCount.toLocaleString("ko-KR");
+                const oldestId = data.oldest_stale_batch_id;
+                let detail = "시작한 지 60분 이상 지났지만 종료 기록이 없는 배치입니다.";
+                if (Number.isSafeInteger(oldestId) && oldestId > 0) {
+                    detail += ` 가장 오래된 Neon 이력은 #${oldestId}입니다.`;
+                }
+                notice.append(
+                    createElement("p", null, `종료 여부 확인 필요 · ${count}건`),
+                    createElement("p", null, detail)
+                );
+                statusContent.append(notice);
+            }
         }
 
         async function loadStatus() {

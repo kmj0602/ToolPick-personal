@@ -53,6 +53,14 @@ public class DemoStatusRepository {
             WHERE current_snapshot.stars - base.stars > 0
               AND classification.category_slug <> 'unknown'
               AND classification.summary_ko IS NOT NULL
+        ),
+
+        stale_batches AS (
+            SELECT id, started_at
+            FROM batch_execution
+            WHERE status = 'RUNNING'
+              AND finished_at IS NULL
+              AND started_at <= CURRENT_TIMESTAMP - INTERVAL '60 minutes'
         )
 
         SELECT
@@ -95,7 +103,19 @@ public class DemoStatusRepository {
             (
                 SELECT COUNT(*)
                 FROM ranking_eligible
-            ) AS ranking_eligible_count
+            ) AS ranking_eligible_count,
+
+            (
+                SELECT COUNT(*)
+                FROM stale_batches
+            ) AS stale_batch_count,
+
+            (
+                SELECT id
+                FROM stale_batches
+                ORDER BY started_at, id
+                LIMIT 1
+            ) AS oldest_stale_batch_id
 
         FROM latest_date AS latest
         """;
@@ -122,7 +142,9 @@ public class DemoStatusRepository {
                 resultSet.getLong("analysis_record_count"),
                 resultSet.getLong("pending_analysis_count"),
                 resultSet.getLong("unknown_count"),
-                resultSet.getLong("ranking_eligible_count")
+                resultSet.getLong("ranking_eligible_count"),
+                resultSet.getLong("stale_batch_count"),
+                resultSet.getObject("oldest_stale_batch_id", Long.class)
             )
         );
 
