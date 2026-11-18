@@ -120,3 +120,9 @@ jobs:
           fi
 
           java -jar "$JAR_FILE"
+
+      - name: 배치 실패 안내
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          printf '%s\n' '### 일일 통합 배치 실패' '' '실패한 단계와 자세한 내용은 실행 로그에서 확인할 수 있습니다.' >> "$GITHUB_STEP_SUMMARY"
