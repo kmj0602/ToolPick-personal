@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "17 18 * * *"
 
+# 예약과 수동 실행이 같은 Neon DB에 동시에 쓰지 않도록 합니다.
+concurrency:
+  group: toolpick-neon-daily-pipeline
+  cancel-in-progress: false
+
 # 저장소 소스 코드를 읽기 위한 권한
 permissions:
   contents: read
