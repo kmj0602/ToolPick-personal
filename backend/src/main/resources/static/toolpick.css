@@ -58,6 +58,9 @@ a:focus-visible,button:focus-visible,input:focus-visible {
     color:var(--muted);
     font-weight:700
 }
+.navlinks a {
+    white-space:nowrap
+}
 .navlinks a[aria-current=page] {
     color:var(--purple)
 }
@@ -282,6 +285,58 @@ a:focus-visible,button:focus-visible,input:focus-visible {
     padding:11px 16px;
     font-weight:700
 }
+.status-toolbar {
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:0
+}
+.status-refresh {
+    border:0
+}
+.status-refresh:disabled {
+    opacity:.6;
+    cursor:wait
+}
+.status-grid {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:14px
+}
+.status-card {
+    padding:20px
+}
+.status-value {
+    margin-top:8px;
+    font-size:clamp(24px,3vw,32px);
+    font-weight:800;
+    line-height:1.2;
+    overflow-wrap:anywhere
+}
+.status-value.highlight {
+    color:var(--green)
+}
+.status-detail {
+    margin-top:8px
+}
+.status-placeholder {
+    margin:0;
+    padding:28px 20px;
+    color:var(--muted)
+}
+.status-warning {
+    margin-top:16px;
+    padding:16px 20px;
+    border-color:#f1d9bd;
+    background:#fff7ed;
+    color:#804a19;
+    overflow-wrap:anywhere
+}
+.status-warning p {
+    margin:4px 0 0
+}
+.status-note {
+    margin:16px 0 0
+}
 .footer {
     padding:36px 0;
     color:var(--muted);
@@ -319,6 +374,9 @@ a:focus-visible,button:focus-visible,input:focus-visible {
     .content {
         padding:17px
     }
+    .status-grid {
+        grid-template-columns:repeat(2,minmax(0,1fr))
+    }
     .row {
         grid-template-columns:30px minmax(0,1fr) auto;
         gap:8px
@@ -331,6 +389,24 @@ a:focus-visible,button:focus-visible,input:focus-visible {
     }
     .detailbox {
         padding:22px
+    }
+}
+@media(max-width:480px) {
+    .nav {
+        height:auto;
+        min-height:68px;
+        flex-wrap:wrap;
+        gap:6px 18px;
+        padding-block:10px
+    }
+    .navlinks {
+        flex-basis:100%;
+        flex-wrap:wrap;
+        gap:6px 16px;
+        font-size:14px
+    }
+    .status-grid {
+        grid-template-columns:1fr
     }
 }
 
