@@ -1,324 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-
 <head>
-    <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title>ToolPick | 데이터 현황</title>
-
-    <style>
-        :root {
-            color-scheme: dark;
-
-            --background: #0b1020;
-            --surface: #131a2e;
-            --border: #27324d;
-            --text: #eef2ff;
-            --muted: #a0adc7;
-            --accent: #9d8aff;
-            --green: #72e2b3;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-
-            background:
-                radial-gradient(
-                    circle at 85% 0%,
-                    #24204a 0,
-                    transparent 32%
-                ),
-                var(--background);
-
-            color: var(--text);
-
-            font-family:
-                -apple-system,
-                BlinkMacSystemFont,
-                "Segoe UI",
-                "Malgun Gothic",
-                sans-serif;
-
-            line-height: 1.6;
-        }
-
-        a {
-            color: inherit;
-            text-decoration: none;
-        }
-
-        .container {
-            width: min(1100px, calc(100% - 40px));
-            margin: 0 auto;
-        }
-
-        .header {
-            border-bottom: 1px solid var(--border);
-        }
-
-        .header-inner {
-            min-height: 76px;
-
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-        }
-
-        .logo {
-            font-size: 23px;
-            font-weight: 800;
-            letter-spacing: -0.7px;
-        }
-
-        .logo span {
-            color: var(--accent);
-        }
-
-        .back-link {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .back-link:hover {
-            color: var(--text);
-        }
-
-        .main {
-            padding: 64px 0 80px;
-        }
-
-        .eyebrow {
-            color: #c5baff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-        }
-
-        h1 {
-            margin: 8px 0 10px;
-            font-size: clamp(30px, 5vw, 42px);
-            letter-spacing: -1px;
-        }
-
-        .description {
-            max-width: 720px;
-            margin: 0;
-            color: var(--muted);
-        }
-
-        .toolbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-
-            margin: 34px 0 20px;
-        }
-
-        .date {
-            color: #c5cde0;
-            font-size: 14px;
-        }
-
-        .button {
-            padding: 9px 15px;
-
-            border: 1px solid var(--border);
-            border-radius: 9px;
-
-            background: var(--surface);
-            color: var(--text);
-
-            font: inherit;
-            font-size: 13px;
-            cursor: pointer;
-        }
-
-        .button:hover {
-            border-color: var(--accent);
-        }
-
-        .button:disabled {
-            opacity: 0.6;
-            cursor: wait;
-        }
-
-        .button:focus-visible,
-        .back-link:focus-visible {
-            outline: 2px solid #d0c6ff;
-            outline-offset: 3px;
-        }
-
-        .status-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        .status-card {
-            min-height: 145px;
-            padding: 20px;
-
-            border: 1px solid var(--border);
-            border-radius: 14px;
-
-            background: var(--surface);
-        }
-
-        .status-label {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .status-value {
-            margin-top: 10px;
-
-            color: var(--text);
-            font-size: 32px;
-            font-weight: 800;
-            line-height: 1.2;
-        }
-
-        .status-value.highlight {
-            color: var(--green);
-        }
-
-        .status-detail {
-            margin-top: 8px;
-
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        .state {
-            padding: 32px 20px;
-
-            border: 1px dashed var(--border);
-            border-radius: 14px;
-
-            color: var(--muted);
-            text-align: center;
-        }
-
-        .notice {
-            margin-top: 20px;
-            padding: 15px 17px;
-
-            border: 1px solid #393762;
-            border-radius: 10px;
-
-            background: #191a35;
-            color: #c5c2e3;
-            font-size: 13px;
-        }
-
-        .notice p {
-            margin: 0;
-        }
-
-        .notice p + p {
-            margin-top: 6px;
-        }
-
-        .footer {
-            padding: 24px 0 36px;
-
-            border-top: 1px solid var(--border);
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        @media (max-width: 750px) {
-            .status-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        @media (max-width: 480px) {
-            .main {
-                padding-top: 44px;
-            }
-
-            .status-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>데이터 현황 | ToolPick</title>
+    <link rel="stylesheet" href="/toolpick.css?v=2">
 </head>
-
-<body>
-    <header class="header">
-        <div class="container header-inner">
-            <a class="logo" href="/">
-                Tool<span>Pick</span>
-            </a>
-
-            <a class="back-link" href="/">
-                ← 순위 화면으로
-            </a>
+<body data-page="status">
+    <header class="top">
+        <div class="wrap nav">
+            <a class="logo" href="/">Tool<span>Pick</span></a>
+            <nav class="navlinks" aria-label="주요 메뉴">
+                <a href="/">주간 순위</a>
+                <a href="/discovery.html">신규 발견</a>
+                <a href="/status.html" aria-current="page">데이터 현황</a>
+            </nav>
+            <span class="top-note">OPEN SOURCE DISCOVERY</span>
         </div>
     </header>
 
-    <main class="container main">
-        <span class="eyebrow">DATA OVERVIEW</span>
+    <main class="wrap">
+        <section class="hero">
+            <h1>데이터 현황</h1>
+            <p>GitHub 저장소 수집·AI 분석 결과와 주간 순위 후보를 확인하세요.</p>
+            <div class="statusbar status-toolbar">
+                <span id="snapshot-date" class="pill">최근 수집일을 확인하는 중입니다.</span>
+                <button id="refresh-button" class="primary status-refresh" type="button">
+                    새로고침
+                </button>
+            </div>
+        </section>
 
-        <h1>데이터 현황</h1>
+        <div id="status-content" aria-live="polite">
+            <p class="panel status-placeholder">데이터 현황을 불러오는 중입니다.</p>
+        </div>
 
-        <p class="description">
-            현재 연결된 DB의 저장소 수집·AI 분석·순위 후보 현황을 확인합니다.
+        <p class="hint status-note">
+            분석 대기와 unknown은 일부 겹칠 수 있습니다.
+            순위 후보는 스타 변화 비교 조건을 충족한 전체 저장소 수입니다.
         </p>
-
-        <div class="toolbar">
-            <div id="snapshot-date" class="date">
-                최근 수집일을 확인하는 중입니다.
-            </div>
-
-            <button
-                id="refresh-button"
-                class="button"
-                type="button"
-            >
-                현황 새로고침
-            </button>
-        </div>
-
-        <div
-            id="status-content"
-            aria-live="polite"
-        >
-            <div class="state">
-                데이터 현황을 불러오는 중입니다.
-            </div>
-        </div>
-
-        <div class="notice">
-            <p>
-                순위 후보는 최근 수집일과 이전 기록의 스타 수를 비교했을 때
-                현재 순위 SQL 조건을 충족하는 저장소입니다.
-            </p>
-
-            <p>
-                분석 대기와 unknown은 일부 항목이 서로 겹칠 수 있으며,
-                순위 후보 수는 실제 화면에 표시하는 최대 10개와 다를 수 있습니다.
-            </p>
-        </div>
     </main>
 
-    <footer class="footer">
-        <div class="container">
-            ToolPick · 데이터 수집 및 분석 현황
-        </div>
+    <footer class="wrap footer">
+        ToolPick · 수집한 GitHub 저장소를 바탕으로 개발 도구를 발견합니다.
     </footer>
 
     <script>
@@ -383,12 +107,12 @@
         ) {
             const card = createElement(
                 "article",
-                "status-card"
+                "panel status-card"
             );
 
             const labelElement = createElement(
                 "div",
-                "status-label",
+                "hint",
                 label
             );
 
@@ -402,7 +126,7 @@
 
             const detailElement = createElement(
                 "div",
-                "status-detail",
+                "hint status-detail",
                 detail
             );
 
@@ -417,7 +141,7 @@
 
         function showState(message) {
             statusContent.replaceChildren(
-                createElement("div", "state", message)
+                createElement("p", "panel status-placeholder", message)
             );
         }
 
@@ -473,7 +197,7 @@
 
             const staleBatchCount = data.stale_batch_count;
             if (Number.isSafeInteger(staleBatchCount) && staleBatchCount > 0) {
-                const notice = createElement("div", "notice");
+                const notice = createElement("div", "panel status-warning");
                 const count = staleBatchCount.toLocaleString("ko-KR");
                 const oldestId = data.oldest_stale_batch_id;
                 let detail = "시작한 지 60분 이상 지났지만 종료 기록이 없는 배치입니다.";
@@ -481,7 +205,7 @@
                     detail += ` 가장 오래된 Neon 이력은 #${oldestId}입니다.`;
                 }
                 notice.append(
-                    createElement("p", null, `종료 여부 확인 필요 · ${count}건`),
+                    createElement("strong", null, `종료 여부 확인 필요 · ${count}건`),
                     createElement("p", null, detail)
                 );
                 statusContent.append(notice);
@@ -490,6 +214,7 @@
 
         async function loadStatus() {
             refreshButton.disabled = true;
+            statusContent.setAttribute("aria-busy", "true");
 
             snapshotDate.textContent =
                 "최근 수집일을 확인하는 중입니다.";
@@ -538,6 +263,7 @@
 
             } finally {
                 refreshButton.disabled = false;
+                statusContent.setAttribute("aria-busy", "false");
             }
         }
 
