@@ -1,144 +1,74 @@
 # ToolPick (툴픽)
-GitHub 오픈소스 도구를 수집·분석해 카테고리별 **인기 Top 10**과 **한국어 요약**을 제공하는 웹 서비스
 
-> **개발 초기 단계** — 현재는 Spring Boot 기본 프로젝트만 생성되어 있습니다. 아래 확장 폴더와 서비스 기능은 아직 구현x
+GitHub 오픈소스 도구를 수집하고 Gemini로 분류·요약하는 웹 서비스입니다. 카테고리별 주간 스타 증가량 상위 10개, 저장소 탐색, 한국어 요약과 수집·분석 현황을 제공합니다.
 
-## 기술 스택
+현재 Spring Boot에서 API와 웹 화면을 함께 제공합니다. GitHub Actions의 일일 배치가 GitHub 저장소를 수집하고 분석한 결과를 Neon PostgreSQL에 저장합니다. 로컬 웹 화면은 연결한 PostgreSQL의 데이터를 조회합니다.
 
-| 구분 | 기술 | 현재 상태 |
+## 주요 기능
+
+| 영역 | 구현 내용 |
+| --- | --- |
+| GitHub 데이터 수집 | 인기·최근·토픽 검색으로 후보를 찾고, 이미 추적 중인 저장소의 스타 수도 갱신합니다. 저장소와 일별 스타 스냅샷을 한국 시간 기준 날짜로 기록합니다. 일일 배치 설정의 최근 저장소 검색 조건은 생성 90일 이내, 마지막 푸시 30일 이내, 스타 30개 이상입니다. |
+| AI 분류·요약 | README와 저장소 설명을 바탕으로 주된 용도를 분류하고 한국어 요약을 저장합니다. 가이드나 다른 도구의 설치 안내가 주된 저장소는 `unknown`으로 보류하도록 모델에 지시합니다. 두 자료가 모두 비어 있으면 모델 호출 없이 보류합니다. |
+| 분석 실패 복구 | Gemini의 일시적 503 응답은 재시도합니다. 분석 오류는 후속 처리에 사용할 수 있도록 기록합니다. |
+| 주간 순위 | 최신 스냅샷 날짜와 정확히 7일 전의 스냅샷을 비교합니다. 스타가 늘었고, 카테고리가 `unknown`이 아니며, 한국어 요약이 저장된 저장소를 대상으로 카테고리별 상위 10개를 표시합니다. |
+| 저장소 탐색·상세 | 분석이 완료된 저장소를 탐색하고 상세 화면에서 스타 변화, 카테고리, 한국어 요약, GitHub 링크를 확인합니다. |
+| 데이터 현황 | 최신 수집일, 스냅샷 수, 분석 대기·보류 건수, 순위 후보 수 등을 표시합니다. 종료 시각 없이 60분 이상 `RUNNING` 상태인 배치는 확인이 필요한 상태로 표시합니다. |
+
+## GitHub Actions
+
+| 워크플로 | 실행 시점 | 역할 |
 | --- | --- | --- |
-| 백엔드 | Java 21, Spring Boot **4.1.2**, Maven 3.10.0 | 기본 프로젝트 생성 |
-| API·DB | Spring Web MVC, Spring Data JPA, PostgreSQL, Flyway | 의존성 추가, DB 연결 전 |
-| 프론트엔드 | Next.js, TypeScript, Tailwind CSS | 개발 예정 |
-| 외부 연동 | GitHub API, Gemini API, Spring AI MCP | 개발 예정 |
-| 인증·자동화 | Spring Security, GitHub 로그인, GitHub Actions | 개발 예정 |
+| [ToolPick CI](.github/workflows/ci.yml) | 브랜치 푸시, Pull Request | Java 21로 빌드하고 지정된 테스트를 실행합니다. 이 테스트에는 Neon 접속 정보와 실제 GitHub·Gemini API 키가 필요 없습니다. |
+| [일일 통합 배치](.github/workflows/daily-pipeline.yml) | 매일 오전 3시 17분으로 예약(한국 시간), Actions 탭에서 수동 실행 가능 | 테스트를 생략하고 실행용 JAR를 빌드한 뒤, 웹 서버 없이 GitHub 수집 → Gemini 분석을 실행합니다. |
 
-※ 최초 기획의 Spring Boot 3과 달리, **현재 `pom.xml`은 Spring Boot 4.1.2**입니다. 팀원 모두 실제 프로젝트 버전을 기준으로 환경을 맞춰 주세요.
+일일 배치는 같은 Neon DB에 쓰는 예약 실행과 수동 실행이 겹치지 않도록 동시 실행을 제한합니다. 배치 건수와 결과는 Actions 실행의 **Summary**에서 확인할 수 있습니다. 배치에서 사용하는 인증 정보는 GitHub Actions Secrets에서 관리합니다.
 
-## 폴더 구조
+## 로컬 실행
 
-**아래는 앞으로 만들 목표 구조**입니다. `controller` 이하 패키지, `db/migration`, `frontend`는 아직 없는 상태입니다.
+**기술 스택** · Java 21, Spring Boot 4.1.2, Maven Wrapper, Spring MVC, PostgreSQL(Neon), Flyway, HTML·CSS·JavaScript
 
-```text
-ToolPick/
-├── backend/
-│   ├── pom.xml
-│   ├── mvnw
-│   ├── mvnw.cmd
-│   ├── .mvn/wrapper/
-│   └── src/
-│       ├── main/
-│       │   ├── java/toolpick/backend/
-│       │   │   ├── BackendApplication.java  # 현재 존재
-│       │   │   ├── controller/            # REST API
-│       │   │   ├── service/               # 비즈니스 로직
-│       │   │   ├── repository/            # DB 접근
-│       │   │   ├── entity/                # JPA 엔티티
-│       │   │   ├── dto/                   # 요청·응답 객체
-│       │   │   ├── config/                # 공통 설정
-│       │   │   ├── batch/                 # 정기 수집 작업
-│       │   │   └── integration/           # GitHub·Gemini 연동
-│       │   └── resources/
-│       │       ├── application.properties # 현재 존재
-│       │       └── db/migration/          # Flyway SQL
-│       └── test/                          # 기본 테스트 존재
-├── frontend/                              # 추후 Next.js 생성
-├── .gitignore
-└── README.md
-```
-
-### Eclipse에서 하위 패키지 생성
-
-1. `src/main/java` 아래 **`toolpick.backend` 패키지 우클릭** → **New → Package**
-2. 다음 이름으로 각각 생성. (폴더명이 아니라 Java의 **전체 패키지명**으로 입력)
-
-   - `toolpick.backend.controller`
-   - `toolpick.backend.service`
-   - `toolpick.backend.repository`
-   - `toolpick.backend.entity`
-   - `toolpick.backend.dto`
-   - `toolpick.backend.config`
-   - `toolpick.backend.batch`
-   - `toolpick.backend.integration`
-
-3. Flyway는 Java 패키지가 아닙니다. **`src/main/resources` 우클릭 → New → Folder → `db/migration`** 경로로 만듭니다.
-
-Eclipse가 `toolpick.backend.controller`처럼 점으로 연결해 표시해도 정상. 실제 디렉터리는 `toolpick/backend/controller **Git은 빈 폴더를 추적하지 않으므로**, 클래스나 SQL 파일이 추가되기 전에는 GitHub ZIP에서 새 폴더가 보이지 않을 수 있음.
-
-## 팀원 개발 시작 방법
-
-### 1. GitHub에서 가져오기
-
-**지속적인 공동 개발은 ZIP보다 Git Clone을 권장**합니다. 아래 주소는 실제 저장소 URL로 변경해야 함
+처음이라면 GitHub에서 이 저장소를 클론하고, PowerShell을 클론한 폴더에서 엽니다. 로컬 PostgreSQL 또는 개발용 Neon DB를 준비한 뒤 같은 PowerShell 창에서 연결 정보를 설정합니다. 아래 예시는 로컬 PostgreSQL 기준입니다.
 
 ```powershell
-cd C:\ToolPick
-git clone https://github.com/<OWNER>/<REPOSITORY>.git
-```
-
-ZIP으로 다운로드해도 Eclipse 개발은 가능하지만, ZIP에는 `.git` 이력이 없으므로 `git pull`·`git push`를 바로 사용할 수 없습니다. 또한 현재 코드가 개인 브랜치에만 있다면 `main`에도 반영되어 있는지 확인하세요.
-
-### 2. Eclipse Import
-
-1. **JDK 21** 설치 확인: `java -version`
-2. Eclipse → **File → Import → Maven → Existing Maven Projects**
-3. Clone/압축 해제한 프로젝트의 **`backend` 폴더** 선택 (`pom.xml`이 있는 경로)
-4. **Finish** → 프로젝트 우클릭 → **Maven → Update Project**
-
-새 Spring Boot 프로젝트를 다시 생성할 필요는 없습니다.
-
-### 3. PostgreSQL 설정 후 실행
-
-현재 `application.properties`에는 `spring.application.name=backend`만 있으므로 **DB 연결 정보를 추가로 설정해야 실행할 수 있음.** 로컬 PostgreSQL DB(`toolpick` 예시)를 준비한 후 PowerShell에서 다음과 같이 설정할 수 있음.
-
-```powershell
+java -version
 $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/toolpick"
 $env:SPRING_DATASOURCE_USERNAME = "<DB_USER>"
 $env:SPRING_DATASOURCE_PASSWORD = "<DB_PASSWORD>"
-```
 
-`backend` 폴더에서 실행:
-
-```powershell
-.\mvnw.cmd test
+Set-Location backend
 .\mvnw.cmd spring-boot:run
 ```
 
-기본 포트는 `8080`, 상태 확인 주소는 `http://localhost:8080/actuator/health`입니다. 일반 API Controller가 아직 없으므로 `/`의 **404 응답은 정상적인 현상**입니다. 서버 실행 및 테스트 성공은 아직 검증되지 않았습니다.
+Neon을 사용한다면 JDBC 주소와 해당 DB 계정 정보로 바꿉니다. 빈 개발용 DB에서 Flyway를 사용하면 시작할 때 마이그레이션을 적용합니다. Eclipse에서는 `backend`를 **Existing Maven Projects**로 가져오고 **Run Configurations → Environment**에 같은 값을 설정합니다. 실행을 종료하려면 서버를 띄운 PowerShell에서 `Ctrl+C`를 누릅니다.
 
-※ Eclipse에서 실행한다면 PowerShell 환경변수 대신 **Run Configuration → Environment**에도 DB 변수를 설정필요
+| 화면 | 주소 |
+| --- | --- |
+| 주간 순위 | [http://localhost:8080/](http://localhost:8080/) |
+| 저장소 탐색 | [http://localhost:8080/discovery.html](http://localhost:8080/discovery.html) |
+| 데이터 현황 | [http://localhost:8080/status.html](http://localhost:8080/status.html) |
+| 저장소 상세 | 순위나 탐색에서 저장소 이름을 선택 |
 
-## GitHub 협업 규칙
+웹 화면 조회에는 DB 연결이 필요합니다. 개발용 DB가 비어 있으면 목록과 순위도 비어 있을 수 있습니다. GitHub 토큰과 Gemini 키는 수집·분석 배치 실행에 사용합니다.
 
-**개인 브랜치 개발 → Commit → Push → Pull Request → 검토 → `main` Merge**
+## 개선 이력
 
-`main`에 초기 코드가 반영된 이후 각자 기능 브랜치를 생성합니다.
+| PR | 변경 내용 |
+| --- | --- |
+| [#1](https://github.com/kmj0602/ToolPick-personal/pull/1) | PR과 푸시에서 Java 빌드·테스트를 검증하는 CI 추가 |
+| [#2](https://github.com/kmj0602/ToolPick-personal/pull/2) | 일일 배치 동시 실행 제한 |
+| [#3](https://github.com/kmj0602/ToolPick-personal/pull/3) | GitHub Actions 실행 결과에 배치 요약 추가 |
+| [#4](https://github.com/kmj0602/ToolPick-personal/pull/4) | 데이터 현황에서 장시간 종료되지 않은 배치 표시 |
+| [#5](https://github.com/kmj0602/ToolPick-personal/pull/5) | 메인 화면과 데이터 현황의 스타일 통일 및 공통 메뉴 연결 |
+| [#6](https://github.com/kmj0602/ToolPick-personal/pull/6) | 주간 순위와 데이터 현황이 동일한 순위 후보 기준 사용 |
+| [#7](https://github.com/kmj0602/ToolPick-personal/pull/7) | AI 추천·분류·요약 기준 개선, 입력 누락 처리, 회귀 테스트 추가 |
 
-```powershell
-git switch main
-git pull origin main
-git switch -c feature/github-api
-```
+## 개인 저장소 개발 흐름
 
-개발 후:
+`myungjun`을 기준으로 작업 브랜치를 만들고, 변경을 커밋·푸시한 후 `myungjun` 대상 PR을 엽니다. GitHub Actions에서 CI 결과와 변경 파일을 확인한 뒤 병합합니다. DB 접속 정보와 API 키는 커밋하지 않습니다.
 
-```powershell
-git add .
-git commit -m "feat: add GitHub API feature"
-git push -u origin feature/github-api
-```
+## 다음 개발 과제
 
-- API 키, DB 비밀번호 등 **비밀정보는 Git에 올리지 않습니다.**
-- 프론트엔드 추가 전 `.gitignore`에 `node_modules/`, `.next/`, `.env` 등 제외 규칙을 보완합니다.
-- 브랜치와 파일 담당을 정하고, 다른 팀원의 변경 사항은 Pull Request로 검토합니다.
-
-## 다음 개발 순서
-
-1. [ ] Eclipse 하위 패키지 구성 및 팀 개발환경 통일
-2. [ ] PostgreSQL 연결과 Flyway 초기 마이그레이션
-3. [ ] Entity → Repository → Service → Controller 순서로 첫 API 구현
-4. [ ] GitHub API 데이터 수집·순위 계산
-5. [ ] Gemini 분석 및 Next.js 화면 연동
-6. [ ] 인증·배치·MCP·테스트·배포 확장
-
-**핵심 결론:** 현재 프로젝트를 그대로 가져와 이어서 개발할 수 있습니다. 위 패키지는 기능을 구현할 때 순서대로 만들면 되며, 팀 협업은 **Git Clone + 개인 브랜치 + Pull Request**를 사용
+1. 실제 Gemini 응답을 대표 표본으로 검토해 도구·가이드 구분, 카테고리 정확도, 한국어 요약의 사실성을 평가합니다. 기존 저장 결과의 재분류 범위는 평가 결과를 바탕으로 정합니다.
+2. 검증된 순위와 저장소 상세 조회를 MCP 도구로 제공할 범위를 설계합니다.
+3. 외부에서 웹 화면을 열 수 있도록 배포 환경과 DB 연결 설정을 마련하고, 순위·탐색·데이터 현황 화면의 디자인을 개선합니다.
