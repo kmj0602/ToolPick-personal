@@ -1,12 +1,9 @@
 package toolpick.backend.repository;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -15,13 +12,14 @@ import toolpick.backend.dto.DemoRankingResponse;
 
 /**
  * 저장소 순위 조회에 필요한 SQL을 실행합니다.
- *
- * SQL 파일:
- * - db/demo_ranking.sql
- * - db/demo_category_ranking.sql
  */
 @Repository
 public class DemoRankingRepository {
+    private static final String SELECT_RANKINGS = RankingEligibility.CANDIDATES_CTE + """
+        SELECT * FROM ranking_eligible
+        """;
+    private static final String TOP_TEN = "ORDER BY star_change DESC, full_name LIMIT 10";
+
 
     /**
      * SQL 결과 한 행을 순위 응답 DTO 한 건으로 변환합니다.
@@ -30,22 +28,12 @@ public class DemoRankingRepository {
         DemoRankingRepository::mapRankingRow;
 
     private final JdbcTemplate jdbcTemplate;
-    private final String rankingSql;
-    private final String categoryRankingSql;
 
     public DemoRankingRepository(
         JdbcTemplate jdbcTemplate
-    ) throws IOException {
-
+    ) {
         this.jdbcTemplate = jdbcTemplate;
 
-        this.rankingSql = new ClassPathResource(
-            "db/demo_ranking.sql"
-        ).getContentAsString(StandardCharsets.UTF_8);
-
-        this.categoryRankingSql = new ClassPathResource(
-            "db/demo_category_ranking.sql"
-        ).getContentAsString(StandardCharsets.UTF_8);
     }
 
     /**
@@ -53,7 +41,7 @@ public class DemoRankingRepository {
      */
     public List<DemoRankingResponse> findRankings() {
         return jdbcTemplate.query(
-            rankingSql,
+            SELECT_RANKINGS + TOP_TEN,
             RANKING_ROW_MAPPER
         );
     }
@@ -67,7 +55,7 @@ public class DemoRankingRepository {
         String categorySlug
     ) {
         return jdbcTemplate.query(
-            categoryRankingSql,
+            SELECT_RANKINGS + "WHERE category_slug = ?\n" + TOP_TEN,
             RANKING_ROW_MAPPER,
             categorySlug
         );

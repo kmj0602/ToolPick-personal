@@ -13,48 +13,7 @@ import toolpick.backend.dto.DemoStatusResponse;
 @Repository
 public class DemoStatusRepository {
 
-    private static final String STATUS_SQL = """
-        WITH latest_date AS (
-            SELECT MAX(snapshot_date) AS target_date
-            FROM star_snapshot
-        ),
-
-        -- 현재 전체 순위 SQL과 같은 조건으로
-        -- 순위에 표시할 수 있는 저장소를 찾습니다.
-        ranking_eligible AS (
-            SELECT current_snapshot.repo_id
-
-            FROM latest_date AS latest
-
-            JOIN star_snapshot AS current_snapshot
-                ON current_snapshot.snapshot_date = latest.target_date
-
-            JOIN demo_repo_classification AS classification
-                ON classification.repo_id = current_snapshot.repo_id
-
-            JOIN LATERAL (
-                SELECT previous_snapshot.stars
-
-                FROM star_snapshot AS previous_snapshot
-
-                WHERE previous_snapshot.repo_id =
-                    current_snapshot.repo_id
-
-                  AND previous_snapshot.snapshot_date >=
-                    current_snapshot.snapshot_date - 7
-
-                  AND previous_snapshot.snapshot_date <
-                    current_snapshot.snapshot_date
-
-                ORDER BY previous_snapshot.snapshot_date ASC
-                LIMIT 1
-            ) AS base ON TRUE
-
-            WHERE current_snapshot.stars - base.stars > 0
-              AND classification.category_slug <> 'unknown'
-              AND classification.summary_ko IS NOT NULL
-        ),
-
+    private static final String STATUS_SQL = RankingEligibility.CANDIDATES_CTE + ",\n" + """
         stale_batches AS (
             SELECT id, started_at
             FROM batch_execution
