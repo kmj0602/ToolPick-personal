@@ -12,6 +12,16 @@ const categories = [
     ['productivity', '생산성']
 ];
 const labels=Object.fromEntries(categories);
+const topicDescriptions = {
+    'ai-agent': 'AI 에이전트와 모델을 연결하는 도구',
+    'dev-tools': '코드 작성, 테스트, 빌드를 돕는 도구',
+    frontend: '웹 화면과 사용자 인터페이스를 만드는 도구',
+    backend: '서버와 API를 만드는 도구',
+    data: '데이터 처리, 분석, 시각화를 돕는 도구',
+    devops: '배포, 인프라 관리, 모니터링을 돕는 도구',
+    security: '취약점 점검과 보안 검사를 돕는 도구',
+    productivity: '반복 작업을 줄이고 작업 흐름을 정리하는 도구'
+};
 const fmt=n=>n===null||n===undefined?'정보 없음':Number(n).toLocaleString('ko-KR');
 function node(tag,cls,text) {
     const e=document.createElement(tag);
@@ -134,14 +144,57 @@ async function rankingQuestions() {
     const button = $('ask-submit');
     const message = $('ask-status');
     const results = $('ask-results');
+    const answer = $('ask-answer');
     const errors = {
         400: '질문을 1자 이상 200자 이하로 입력해 주세요.',
         422: 'ToolPick의 주간 순위에 대해 질문해 주세요. 예를 들어 “이번 주 보안 도구 순위는?”이라고 물어볼 수 있습니다.',
-        503: 'AI 질문을 사용하려면 서버에 Gemini API 키를 설정해 주세요.'
+        503: '현재 AI 질문을 사용할 수 없습니다. 전체 주간 순위에서 도구를 살펴보세요.'
     };
     const retryMessage = '순위를 가져오지 못했습니다. 잠시 뒤 다시 질문해 주세요.';
     let pending = false;
     let openDetails = null;
+    const showTopics = () => {
+        const topicList = $('topic-list');
+        const preview = $('topic-preview');
+        let selected = null;
+        const showPreview = slug => {
+            const active = slug || selected;
+            $('topic-name').textContent = active ? labels[active] : '카테고리 미리보기';
+            $('topic-description').textContent = active ? topicDescriptions[active]
+                : '카테고리에 마우스를 올리거나 선택해 보세요.';
+            preview.classList.toggle('has-topic', Boolean(active));
+        };
+        for (const [slug, label] of categories) {
+            if (!Object.hasOwn(topicDescriptions, slug)) continue;
+            const item = node('button', 'topic-button', label);
+            item.type = 'button';
+            item.setAttribute('aria-pressed', 'false');
+            const hint = node('span', 'visually-hidden', topicDescriptions[slug]);
+            hint.id = 'topic-hint-' + slug;
+            item.setAttribute('aria-describedby', hint.id);
+            const arrow = node('span', 'topic-arrow', '→');
+            arrow.setAttribute('aria-hidden', 'true');
+            item.append(arrow);
+            item.addEventListener('pointerenter', event => {
+                if (event.pointerType !== 'touch') showPreview(slug);
+            });
+            item.addEventListener('pointerleave', () => {
+                showPreview(document.activeElement === item ? slug : null);
+            });
+            item.addEventListener('focus', () => showPreview(slug));
+            item.addEventListener('blur', () => showPreview(null));
+            item.addEventListener('click', () => {
+                selected = slug;
+                topicList.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+                item.setAttribute('aria-pressed', 'true');
+                showPreview(slug);
+                input.value = '이번 주 ' + label + ' 도구 순위는?';
+                if (window.matchMedia('(hover: hover)').matches) input.focus();
+            });
+            topicList.append(item, hint);
+        }
+    };
+    showTopics();
 
     function closeDetails() {
         if (!openDetails) return;
@@ -199,10 +252,11 @@ async function rankingQuestions() {
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (pending || input.disabled) return;
+        if (pending || button.disabled) return;
 
         const question = input.value.trim();
         closeDetails();
+        answer.hidden = true;
         results.replaceChildren();
         if (!question) {
             message.textContent = errors[400];
@@ -211,7 +265,7 @@ async function rankingQuestions() {
         pending = true;
         button.disabled = true;
         results.setAttribute('aria-busy', 'true');
-        message.textContent = '질문의 카테고리를 찾고 주간 순위를 조회하는 중입니다.';
+        message.textContent = '주간 순위를 조회하고 있습니다.';
         try {
             const response = await fetch(endpoint, {
                 method: 'POST',
@@ -230,12 +284,18 @@ async function rankingQuestions() {
                 return;
             }
             const first = items[0];
-            message.textContent = title + ' · ' + first.start_date + ' ~ ' + first.end_date;
+            $('answer-title').textContent = title;
+            $('ask-period').textContent = first.start_date + ' ~ ' + first.end_date;
+            message.textContent = items.length + '개 저장소를 찾았습니다.';
             for (const [index, item] of items.entries()) {
-                const row = node('li');
+                const row = node('li', 'answer-row');
+                const rank = node('span', 'answer-rank', String(index + 1).padStart(2, '0'));
+                rank.setAttribute('aria-hidden', 'true');
+                const repository = node('div', 'answer-repository');
                 const name = node('a', 'name', item.full_name);
-                name.href = detailURL(item.full_name, 'ranking');
-                row.append(name, node('span', 'ask-gain', '+' + fmt(item.star_change) + ' 스타'));
+                name.href = detailURL(item.full_name, 'home');
+                repository.append(name, node('span', 'hint', labels[item.category_slug] || item.category_slug));
+                const actions = node('div', 'answer-actions');
                 const url = safeGitHub(item.html_url);
                 if (url) {
                     const link = node('a', 'row-action', 'GitHub ↗');
@@ -243,7 +303,7 @@ async function rankingQuestions() {
                     link.target = '_blank';
                     link.rel = 'noopener noreferrer';
                     link.setAttribute('aria-label', item.full_name + ' GitHub 저장소');
-                    row.append(link);
+                    actions.append(link);
                 }
                 const panel = node('section', 'ask-repository-detail');
                 panel.id = 'ask-repository-' + index;
@@ -255,8 +315,13 @@ async function rankingQuestions() {
                 details.setAttribute('aria-controls', panel.id);
                 details.setAttribute('aria-expanded', 'false');
                 details.addEventListener('click', () => toggleDetails(item.full_name, details, panel));
-                row.append(details, panel);
+                actions.append(details);
+                row.append(rank, repository, node('span', 'ask-gain', '+' + fmt(item.star_change) + ' 스타'), actions, panel);
                 results.append(row);
+            }
+            answer.hidden = false;
+            if (answer.getBoundingClientRect().top > window.innerHeight - 120) {
+                answer.scrollIntoView({ block: 'start' });
             }
         } catch {
             results.replaceChildren();
@@ -270,13 +335,10 @@ async function rankingQuestions() {
 
     try {
         const { enabled } = await getJSON(endpoint);
-        if (typeof enabled !== 'boolean') return;
-        $('ranking-ask').hidden = false;
-        input.disabled = !enabled;
-        button.disabled = !enabled;
-        if (!enabled) message.textContent = errors[503];
+        button.disabled = enabled !== true;
+        if (button.disabled) message.textContent = errors[503];
     } catch {
-        // The question endpoint is available when the local MCP profile is active.
+        message.textContent = errors[503];
     }
 }
 
@@ -346,12 +408,20 @@ async function discovery() {
 async function detail() {
     const query = new URLSearchParams(location.search);
     const name = query.get('name');
-    const fromDiscovery = query.get('from') === 'discovery';
+    const from = query.get('from');
     const back = $('back');
     const box = $('detail');
 
-    back.href = fromDiscovery ? '/discovery.html' : '/';
-    back.textContent = fromDiscovery ? '← 신규 발견으로 돌아가기' : '← 주간 순위로 돌아가기';
+    if (from === 'discovery') {
+        back.href = '/discovery.html';
+        back.textContent = '← 신규 발견으로 돌아가기';
+    } else if (from === 'home') {
+        back.href = '/';
+        back.textContent = '← 개발 도구 찾기로 돌아가기';
+    } else {
+        back.href = '/rankings.html';
+        back.textContent = '← 주간 순위로 돌아가기';
+    }
 
     if (!name) {
         box.textContent = '저장소 이름이 없습니다. 목록에서 저장소를 선택해 주세요.';
@@ -414,10 +484,11 @@ async function detail() {
 }
 
 const page=document.body.dataset.page;
-if(page==='ranking') {
+if(page==='home') {
+    rankingQuestions();
+} else if(page==='ranking') {
     status();
     ranking();
-    rankingQuestions();
 } else if(page==='discovery') {
     status();
     discovery();

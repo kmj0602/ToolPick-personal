@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>
+            주간 순위 | ToolPick
+        </title>
+        <link rel="stylesheet" href="/toolpick.css?v=5">
+        <script src="/toolpick.js?v=5" defer>
+        </script>
+    </head>
+    <body data-page="ranking">
+        <header class="top">
+            <div class="wrap nav">
+                <a class="logo" href="/">Tool<span>Pick</span></a>
+                <nav class="navlinks" aria-label="주요 메뉴">
+                    <a href="/rankings.html" aria-current="page">
+                        주간 순위
+                    </a>
+                    <a href="/discovery.html">
+                        신규 발견
+                    </a>
+                    <a href="/status.html">
+                        데이터 현황
+                    </a>
+                </nav>
+            </div>
+        </header>
+        <main class="wrap">
+            <section class="hero">
+                <div class="kicker">
+                    DISCOVER WHAT'S NEXT
+                </div>
+                <h1>
+                    이번 주, 주목할 개발 도구
+                </h1>
+                <p>
+                    ToolPick이 수집한 저장소의 7일간 스타 변화를 살펴보세요.
+                </p>
+                <div class="statusbar">
+                    <span id="period" class="pill">
+                        수집 정보를 확인하고 있습니다
+                    </span>
+                    <span id="stale" class="pill alert" hidden>
+                    </span>
+                </div>
+            </section>
+            <div class="layout">
+                <aside class="panel aside">
+                    <h2>
+                        카테고리
+                    </h2>
+                    <div id="filters" class="filters">
+                    </div>
+                </aside>
+                <section class="panel content">
+                    <div class="sectionhead">
+                        <div>
+                            <h2 id="title">
+                                전체 주간 순위
+                            </h2>
+                            <span class="hint">
+                                일일 수집 데이터를 기준으로 7일간 스타 변화를 비교합니다.
+                            </span>
+                        </div>
+                        <label>
+                            <span class="hint">
+                                현재 목록 검색
+                            </span>
+                            <input id="search" class="search" type="search" placeholder="저장소 이름 또는 요약">
+                        </label>
+                    </div>
+                    <p id="message" class="empty" role="status">
+                        순위를 불러오는 중입니다.
+                    </p>
+                    <ol id="list" class="list">
+                    </ol>
+                </section>
+            </div>
+        </main>
+        <footer class="wrap footer">
+            ToolPick · 수집한 GitHub 저장소를 바탕으로 개발 도구를 발견합니다.
+        </footer>
+    </body>
+</html>
