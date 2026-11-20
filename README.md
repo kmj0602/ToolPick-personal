@@ -44,7 +44,8 @@ Neon을 사용한다면 JDBC 주소와 해당 DB 계정 정보로 바꿉니다. 
 
 | 화면 | 주소 |
 | --- | --- |
-| 주간 순위 | [http://localhost:8080/](http://localhost:8080/) |
+| 홈 · 개발 도구 찾기 | [http://localhost:8080/](http://localhost:8080/) |
+| 주간 순위 | [http://localhost:8080/rankings.html](http://localhost:8080/rankings.html) |
 | 저장소 탐색 | [http://localhost:8080/discovery.html](http://localhost:8080/discovery.html) |
 | 데이터 현황 | [http://localhost:8080/status.html](http://localhost:8080/status.html) |
 | 저장소 상세 | 순위나 탐색에서 저장소 이름을 선택 |
@@ -76,9 +77,11 @@ MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장
 
 DB 환경변수에 더해 `GEMINI_API_KEY`를 설정하고 위와 같이 `mcp` 프로필로 시작합니다. Eclipse에서는 기존 실행 설정의 **Environment** 탭에 키를 추가한 뒤 서버를 다시 실행합니다.
 
-주간 순위 화면의 **AI에게 주간 순위 묻기**에 “이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?”을 입력합니다. Gemini가 질문을 카테고리로 분류하면 ToolPick이 로컬 MCP 순위 도구를 호출해 저장소, 스타 증가량, 비교 날짜, GitHub 링크를 표시합니다. 전체 또는 한 카테고리의 주간 순위를 질문할 수 있습니다.
+홈의 **AI에게 주간 순위 묻기**에 “이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?”을 입력합니다. 카테고리에 마우스를 올리거나 키보드로 이동하면 설명을 확인할 수 있고, 선택하면 입력창에 예시 질문이 채워집니다. Gemini가 질문을 카테고리로 분류하면 ToolPick이 로컬 MCP 순위 도구를 호출해 저장소, 스타 증가량, 비교 날짜, GitHub 링크를 표시합니다.
 
 답변에서 저장소 옆의 **도구 설명**을 누르면 MCP 상세 조회 결과가 같은 목록 안에서 열립니다. 저장된 한국어 요약, 카테고리, 마지막 스타 수, 주간 변화와 관측 날짜를 확인할 수 있습니다.
+
+질문 입력과 예시는 [Vercel AI Chatbot](https://github.com/vercel/chatbot), 카테고리 미리보기는 [shadcn/ui Hover Card](https://ui.shadcn.com/docs/components/base/hover-card), 저장소 목록의 정보 배치는 [Primer ActionList](https://primer.style/product/components/action-list/)의 패턴을 참고했습니다. 화면은 Spring Boot가 제공하는 HTML, CSS, JavaScript로 구성합니다.
 
 ## 개선 이력
 

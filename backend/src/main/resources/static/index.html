@@ -1,100 +1,61 @@
 <!doctype html>
 <html lang="ko">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>
-            주간 순위 | ToolPick
-        </title>
-        <link rel="stylesheet" href="/toolpick.css?v=4">
-        <script src="/toolpick.js?v=4" defer>
-        </script>
-    </head>
-    <body data-page="ranking">
-        <header class="top">
-            <div class="wrap nav">
-                <a class="logo" href="/">Tool<span>Pick</span></a>
-                <nav class="navlinks" aria-label="주요 메뉴">
-                    <a href="/" aria-current="page">
-                        주간 순위
-                    </a>
-                    <a href="/discovery.html">
-                        신규 발견
-                    </a>
-                    <a href="/status.html">
-                        데이터 현황
-                    </a>
-                </nav>
-                <span class="top-note">
-                    OPEN SOURCE DISCOVERY
-                </span>
-            </div>
-        </header>
-        <main class="wrap">
-            <section class="hero">
-                <div class="kicker">
-                    DISCOVER WHAT'S NEXT
-                </div>
-                <h1>
-                    이번 주, 주목할 개발 도구
-                </h1>
-                <p>
-                    ToolPick이 수집한 저장소의 7일간 스타 변화를 살펴보세요.
-                </p>
-                <div class="statusbar">
-                    <span id="period" class="pill">
-                        수집 정보를 확인하고 있습니다
-                    </span>
-                    <span id="stale" class="pill alert" hidden>
-                    </span>
-                </div>
-            </section>
-            <section id="ranking-ask" class="panel ranking-ask" aria-labelledby="ask-title" hidden>
-                <h2 id="ask-title"><label for="ask-question">AI에게 주간 순위 묻기</label></h2>
-                <form id="ask-form" class="ask-form">
-                    <input id="ask-question" class="search" type="text" name="question" required maxlength="200"
-                           placeholder="이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?"
-                           aria-describedby="ask-status" disabled>
-                    <button id="ask-submit" class="primary ask-submit" type="submit" disabled>순위 물어보기</button>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="GitHub 저장소의 주간 스타 변화와 한국어 요약으로 개발 도구를 찾아보세요.">
+    <title>ToolPick | 개발 도구 찾기</title>
+    <link rel="stylesheet" href="/toolpick.css?v=5">
+    <script src="/toolpick.js?v=5" defer></script>
+</head>
+<body data-page="home">
+    <header class="top">
+        <div class="wrap nav">
+            <a class="logo" href="/" aria-current="page">Tool<span>Pick</span></a>
+            <nav class="navlinks" aria-label="주요 메뉴">
+                <a href="/rankings.html">주간 순위</a>
+                <a href="/discovery.html">신규 발견</a>
+                <a href="/status.html">데이터 현황</a>
+            </nav>
+        </div>
+    </header>
+    <main class="wrap home-main">
+        <div class="home-grid">
+            <section class="home-hero" aria-labelledby="home-title">
+                <h1 id="home-title">이번 주 주목할<br><em>개발 도구</em>를 찾아보세요.</h1>
+                <p class="home-intro">GitHub 스타가 많이 늘어난 도구를 찾아 한국어 요약으로 살펴보세요.</p>
+                <form id="ask-form" class="home-composer">
+                    <label for="ask-question">AI에게 주간 순위 묻기</label>
+                    <div class="home-field">
+                        <input id="ask-question" type="text" name="question" required maxlength="200"
+                               placeholder="이번 주 보안 도구 순위는?" aria-describedby="ask-status">
+                        <button id="ask-submit" class="primary ask-submit" type="submit" disabled>물어보기 <span aria-hidden="true">↑</span></button>
+                    </div>
+                    <p id="ask-status" class="ask-status" role="status"></p>
                 </form>
-                <p id="ask-status" class="hint ask-status" role="status"></p>
-                <ol id="ask-results" class="ask-results" aria-label="AI 질문의 순위 결과"></ol>
+                <a class="home-text-link" href="/rankings.html">전체 주간 순위 보기 <span aria-hidden="true">→</span></a>
             </section>
-            <div class="layout">
-                <aside class="panel aside">
-                    <h2>
-                        카테고리
-                    </h2>
-                    <div id="filters" class="filters">
-                    </div>
-                </aside>
-                <section class="panel content">
-                    <div class="sectionhead">
-                        <div>
-                            <h2 id="title">
-                                전체 주간 순위
-                            </h2>
-                            <span class="hint">
-                                일일 수집 데이터를 기준으로 7일간 스타 변화를 비교합니다.
-                            </span>
-                        </div>
-                        <label>
-                            <span class="hint">
-                                현재 목록 검색
-                            </span>
-                            <input id="search" class="search" type="search" placeholder="저장소 이름 또는 요약">
-                        </label>
-                    </div>
-                    <p id="message" class="empty" role="status">
-                        순위를 불러오는 중입니다.
-                    </p>
-                    <ol id="list" class="list">
-                    </ol>
-                </section>
-            </div>
-        </main>
-        <footer class="wrap footer">
-            ToolPick · 수집한 GitHub 저장소를 바탕으로 개발 도구를 발견합니다.
-        </footer>
-    </body>
+            <aside class="home-topics" aria-labelledby="topics-title">
+                <h2 id="topics-title">카테고리 탐색</h2>
+                <p class="topic-help">선택한 카테고리의 예시 질문을 채워요.</p>
+                <div id="topic-list" class="topic-list"></div>
+                <div id="topic-preview" class="topic-preview" aria-hidden="true">
+                    <p id="topic-name">카테고리 미리보기</p>
+                    <p id="topic-description">카테고리에 마우스를 올리거나 선택해 보세요.</p>
+                </div>
+            </aside>
+        </div>
+        <section id="ask-answer" class="home-answer" aria-labelledby="answer-title" hidden>
+            <header class="answer-header">
+                <h2 id="answer-title">주간 순위</h2>
+                <p id="ask-period" class="hint"></p>
+            </header>
+            <ol id="ask-results" class="ask-results" aria-label="AI 질문의 순위 결과"></ol>
+        </section>
+    </main>
+    <footer class="wrap home-footer">
+        <span>ToolPick</span>
+        <span>GitHub 저장소의 7일간 스타 변화 기준</span>
+    </footer>
+</body>
 </html>
