@@ -6,8 +6,8 @@
         <title>
             주간 순위 | ToolPick
         </title>
-        <link rel="stylesheet" href="/toolpick.css?v=2">
-        <script src="/toolpick.js" defer>
+        <link rel="stylesheet" href="/toolpick.css?v=3">
+        <script src="/toolpick.js?v=3" defer>
         </script>
     </head>
     <body data-page="ranking">
@@ -48,6 +48,17 @@
                     <span id="stale" class="pill alert" hidden>
                     </span>
                 </div>
+            </section>
+            <section id="ranking-ask" class="panel ranking-ask" aria-labelledby="ask-title" hidden>
+                <h2 id="ask-title"><label for="ask-question">AI에게 주간 순위 묻기</label></h2>
+                <form id="ask-form" class="ask-form">
+                    <input id="ask-question" class="search" type="text" name="question" required maxlength="200"
+                           placeholder="이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?"
+                           aria-describedby="ask-status" disabled>
+                    <button id="ask-submit" class="primary ask-submit" type="submit" disabled>순위 물어보기</button>
+                </form>
+                <p id="ask-status" class="hint ask-status" role="status"></p>
+                <ol id="ask-results" class="ask-results" aria-label="AI 질문의 순위 결과"></ol>
             </section>
             <div class="layout">
                 <aside class="panel aside">

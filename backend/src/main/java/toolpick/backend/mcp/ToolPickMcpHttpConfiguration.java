@@ -13,6 +13,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 
+import toolpick.backend.controller.RankingQuestionController;
+
 @Configuration(proxyBeanMethods = false)
 @Profile("mcp")
 class ToolPickMcpHttpConfiguration {
@@ -37,7 +39,7 @@ class ToolPickMcpHttpConfiguration {
             }
             chain.doFilter(request, response);
         });
-        registration.addUrlPatterns(endpoint);
+        registration.addUrlPatterns(endpoint, RankingQuestionController.PATH);
         return registration;
     }
 }

@@ -127,6 +127,92 @@ async function ranking() {
     drawFilters();
     load();
 }
+async function rankingQuestions() {
+    const endpoint = '/api/demo/ranking-questions';
+    const form = $('ask-form');
+    const input = $('ask-question');
+    const button = $('ask-submit');
+    const message = $('ask-status');
+    const results = $('ask-results');
+    const errors = {
+        400: '질문을 1자 이상 200자 이하로 입력해 주세요.',
+        422: 'ToolPick의 주간 순위에 대해 질문해 주세요. 예를 들어 “이번 주 보안 도구 순위는?”이라고 물어볼 수 있습니다.',
+        503: 'AI 질문을 사용하려면 서버에 Gemini API 키를 설정해 주세요.'
+    };
+    const retryMessage = '순위를 가져오지 못했습니다. 잠시 뒤 다시 질문해 주세요.';
+    let pending = false;
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (pending || input.disabled) return;
+
+        const question = input.value.trim();
+        results.replaceChildren();
+        if (!question) {
+            message.textContent = errors[400];
+            return;
+        }
+        pending = true;
+        button.disabled = true;
+        results.setAttribute('aria-busy', 'true');
+        message.textContent = '질문의 카테고리를 찾고 주간 순위를 조회하는 중입니다.';
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question })
+            });
+            if (!response.ok) {
+                message.textContent = errors[response.status] || retryMessage;
+                return;
+            }
+            const { category, items } = await response.json();
+            if (!Array.isArray(items) || !Object.hasOwn(labels, category)) throw new Error('Invalid ranking');
+            const title = labels[category] + ' 주간 순위';
+            if (!items.length) {
+                message.textContent = title + '에 표시할 저장소가 없습니다. 7일 전 기록과 분석 결과가 있는 후보가 필요합니다.';
+                return;
+            }
+            const first = items[0];
+            message.textContent = title + ' · ' + first.start_date + ' ~ ' + first.end_date;
+            for (const item of items) {
+                const row = node('li');
+                const name = node('a', 'name', item.full_name);
+                name.href = detailURL(item.full_name, 'ranking');
+                row.append(name, node('span', 'ask-gain', '+' + fmt(item.star_change) + ' 스타'));
+                const url = safeGitHub(item.html_url);
+                if (url) {
+                    const link = node('a', 'row-action', 'GitHub ↗');
+                    link.href = url;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.setAttribute('aria-label', item.full_name + ' GitHub 저장소');
+                    row.append(link);
+                }
+                results.append(row);
+            }
+        } catch {
+            results.replaceChildren();
+            message.textContent = retryMessage;
+        } finally {
+            pending = false;
+            button.disabled = false;
+            results.removeAttribute('aria-busy');
+        }
+    });
+
+    try {
+        const { enabled } = await getJSON(endpoint);
+        if (typeof enabled !== 'boolean') return;
+        $('ranking-ask').hidden = false;
+        input.disabled = !enabled;
+        button.disabled = !enabled;
+        if (!enabled) message.textContent = errors[503];
+    } catch {
+        // The question endpoint is available when the local MCP profile is active.
+    }
+}
+
 async function discovery() {
     const list = $('list');
     const message = $('message');
@@ -264,6 +350,7 @@ const page=document.body.dataset.page;
 if(page==='ranking') {
     status();
     ranking();
+    rankingQuestions();
 } else if(page==='discovery') {
     status();
     discovery();

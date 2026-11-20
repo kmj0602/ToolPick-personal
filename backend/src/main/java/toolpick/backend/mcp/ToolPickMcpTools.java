@@ -16,6 +16,7 @@ import toolpick.backend.service.DemoRepositoryDetailService;
 @Component
 @Profile("mcp")
 public class ToolPickMcpTools {
+    public static final String WEEKLY_RANKINGS_TOOL = "toolpick_weekly_rankings";
     private static final Pattern FULL_NAME = Pattern.compile("[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+");
 
     private final DemoRankingService rankingService;
@@ -27,7 +28,7 @@ public class ToolPickMcpTools {
     }
 
     @McpTool(
-        name = "toolpick_weekly_rankings",
+        name = WEEKLY_RANKINGS_TOOL,
         description = "Read ToolPick's top 10 GitHub repositories by star gain between the latest snapshot and "
             + "exactly seven days earlier. An empty items list means no repository qualifies.",
         generateOutputSchema = true,
