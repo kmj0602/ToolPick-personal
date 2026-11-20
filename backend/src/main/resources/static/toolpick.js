@@ -12,6 +12,8 @@ const categories = [
     ['productivity', '생산성']
 ];
 const labels=Object.fromEntries(categories);
+const snapshotOrigin = document.querySelector('meta[name="toolpick-archive-origin"]')?.content;
+let snapshotRequest;
 const topicDescriptions = {
     'ai-agent': 'AI 에이전트와 모델을 연결하는 도구',
     'dev-tools': '코드 작성, 테스트, 빌드를 돕는 도구',
@@ -38,6 +40,20 @@ function safeGitHub(raw) {
     }
 }
 async function getJSON(url) {
+    if (snapshotOrigin) {
+        const snapshot = await getSnapshot();
+        if (url === '/api/demo/discovery') return snapshot.discovery;
+        const rankingPath = '/api/demo/rankings';
+        if (url === rankingPath) return snapshot.rankings.all;
+        if (url.startsWith(rankingPath + '/')) {
+            const category = url.slice(rankingPath.length + 1);
+            if (Object.hasOwn(snapshot.rankings, category)) return snapshot.rankings[category];
+        }
+        throw new Error('Unsupported snapshot request');
+    }
+    return fetchJSON(url);
+}
+async function fetchJSON(url) {
     const r=await fetch(url, {
         headers: {
             Accept:'application/json'
@@ -46,8 +62,15 @@ async function getJSON(url) {
     if(!r.ok)throw new Error('HTTP '+r.status);
     return r.json();
 }
+function getSnapshot() {
+    snapshotRequest ??= fetchJSON('/data/toolpick-snapshot.json').catch(error => {
+        snapshotRequest = undefined;
+        throw error;
+    });
+    return snapshotRequest;
+}
 function detailURL(name,from) {
-    return '/repository.html?name='+encodeURIComponent(name)+'&from='+encodeURIComponent(from);
+    return (snapshotOrigin || '')+'/repository.html?name='+encodeURIComponent(name)+'&from='+encodeURIComponent(from);
 }
 function todayKST() {
     const parts=new Intl.DateTimeFormat('en-CA', {
@@ -71,14 +94,15 @@ async function status() {
         $('period').textContent=`기준: ${minus7(d.latestDate)} ~ ${d.latestDate} · 마지막 수집일 ${d.latestDate}`;
         if(d.latestDate<todayKST()) {
             $('stale').hidden=false;
-            $('stale').textContent='오늘 수집 기록이 아직 없습니다';
+            $('stale').textContent=snapshotOrigin ? '이전 게시본을 표시하고 있습니다' : '오늘 수집 기록이 아직 없습니다';
         }
     } catch {
         $('period').textContent='수집일을 확인하지 못했습니다.';
     }
 }
 async function ranking() {
-    let rows=[], category='all', requestId=0;
+    const selected = new URLSearchParams(location.search).get('category');
+    let rows=[], category=Object.hasOwn(labels, selected) ? selected : 'all', requestId=0;
     const filters=$('filters'),list=$('list'),msg=$('message');
     function drawFilters() {
         filters.replaceChildren();
@@ -130,7 +154,9 @@ async function ranking() {
             rows=data;
             render();
         } catch(e) {
-            if(id===requestId)msg.textContent='순위를 불러오지 못했습니다. 서버와 DB 연결을 확인해 주세요.';
+            if(id===requestId)msg.textContent=snapshotOrigin
+                ? '게시된 순위를 불러오지 못했습니다. 새로고침해 다시 시도해 주세요.'
+                : '순위를 불러오지 못했습니다. 서버와 DB 연결을 확인해 주세요.';
         }
     }
     $('search').addEventListener('input',render);
@@ -184,6 +210,10 @@ async function rankingQuestions() {
             item.addEventListener('focus', () => showPreview(slug));
             item.addEventListener('blur', () => showPreview(null));
             item.addEventListener('click', () => {
+                if (snapshotOrigin) {
+                    location.href = '/rankings.html?category=' + encodeURIComponent(slug);
+                    return;
+                }
                 selected = slug;
                 topicList.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
                 item.setAttribute('aria-pressed', 'true');
@@ -195,6 +225,19 @@ async function rankingQuestions() {
         }
     };
     showTopics();
+    if (snapshotOrigin) {
+        form.hidden = true;
+        document.querySelector('.topic-help').textContent = '카테고리를 선택하면 해당 주간 순위를 열어요.';
+        const snapshotDate = $('home-snapshot-date');
+        snapshotDate.hidden = false;
+        try {
+            const { collectedDate } = await getSnapshot();
+            snapshotDate.textContent = '마지막 수집일 ' + collectedDate;
+        } catch {
+            snapshotDate.textContent = '게시된 수집일을 확인하지 못했습니다.';
+        }
+        return;
+    }
 
     function closeDetails() {
         if (!openDetails) return;
