@@ -1,9 +1,11 @@
 package toolpick.backend.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.sql.ResultSet;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.ResourceAccessException;
 
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -36,6 +40,7 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import toolpick.backend.dto.DemoRankingResponse;
 import toolpick.backend.dto.DemoRepositoryDetail;
+import toolpick.backend.integration.GeminiClient;
 import toolpick.backend.repository.DemoRankingRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -67,6 +72,9 @@ class ToolPickMcpHttpTest {
 
     @MockitoBean
     private TransactionTemplate transactionTemplate;
+
+    @MockitoBean
+    private GeminiClient gemini;
 
     private final JsonMapper mapper = JsonMapper.builder().build();
     private McpSyncClient mcp;
@@ -149,6 +157,72 @@ class ToolPickMcpHttpTest {
         assertToolError(RANKINGS, Map.of("category", "invalid"), "지원하지 않는 카테고리");
         assertToolError(DETAIL, Map.of("fullName", "invalid"), "owner/repository");
         assertToolError(DETAIL, Map.of("fullName", "example/missing"), "저장소를 찾을 수 없습니다");
+    }
+
+    @Test
+    void rankingQuestionUsesMcpAndReturnsTheSameRowsAsTheWebRanking() {
+        String question = "이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?";
+        var row = new DemoRankingResponse(REPO, "security", SUMMARY, URL,
+            LATEST.minusDays(7).toString(), LATEST.toString(), 7, 100, 124, 24);
+        when(gemini.isConfigured()).thenReturn(true);
+        when(gemini.generateText(contains(question))).thenReturn("security\n");
+        when(rankingRepository.findRankingsByCategory("security")).thenReturn(List.of(row));
+
+        JsonNode response = web.post().uri("/api/demo/ranking-questions").body(Map.of("question", question))
+            .retrieve().body(JsonNode.class);
+        assertThat(response.path("category").asString()).isEqualTo("security");
+        assertThat(response.path("items")).isEqualTo(
+            web.get().uri("/api/demo/rankings/security").retrieve().body(JsonNode.class));
+    }
+
+    @Test
+    void rankingQuestionReturnsAnEmptyListForAValidOverallRanking() {
+        when(gemini.isConfigured()).thenReturn(true);
+        when(gemini.generateText(anyString())).thenReturn("all");
+        when(rankingRepository.findRankings()).thenReturn(List.of());
+
+        JsonNode response = web.post().uri("/api/demo/ranking-questions").body(Map.of("question", "이번 주 전체 순위는?"))
+            .retrieve().body(JsonNode.class);
+        assertThat(response.path("category").asString()).isEqualTo("all");
+        assertThat(response.path("items").isArray()).isTrue();
+        assertThat(response.path("items").size()).isZero();
+    }
+
+    @Test
+    void rankingQuestionRejectsUnsupportedAndInvalidModelDecisions() {
+        when(gemini.isConfigured()).thenReturn(true);
+        when(gemini.generateText(anyString())).thenReturn("unsupported", "category: security");
+
+        assertThat(questionStatus("이 저장소의 라이선스는?")).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(questionStatus("이번 주 보안 도구 순위는?")).isEqualTo(HttpStatus.BAD_GATEWAY);
+        verifyNoInteractions(rankingRepository);
+    }
+
+    @Test
+    void rankingQuestionValidatesInputAndReportsMissingConfiguration() {
+        JsonNode status = web.get().uri("/api/demo/ranking-questions").retrieve().body(JsonNode.class);
+        assertThat(status.path("enabled").asBoolean()).isFalse();
+        assertThat(questionStatus("   ")).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(questionStatus("가".repeat(201))).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(questionStatus("이번 주 전체 순위는?")).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        verifyNoInteractions(rankingRepository);
+    }
+
+    @Test
+    void rankingQuestionReportsDependencyFailures() {
+        when(gemini.isConfigured()).thenReturn(true);
+        when(gemini.generateText(anyString()))
+            .thenThrow(new ResourceAccessException("test Gemini timeout")).thenReturn("security");
+        when(rankingRepository.findRankingsByCategory("security"))
+            .thenThrow(new DataAccessResourceFailureException("test data source"));
+
+        assertThat(questionStatus("이번 주 보안 도구 순위는?")).isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(questionStatus("이번 주 보안 도구 순위는?")).isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    private HttpStatus questionStatus(String question) {
+        return web.post().uri("/api/demo/ranking-questions").body(Map.of("question", question))
+            .exchange((request, response) -> HttpStatus.valueOf(response.getStatusCode().value()));
     }
 
     private JsonNode successful(String tool, Map<String, Object> args) {

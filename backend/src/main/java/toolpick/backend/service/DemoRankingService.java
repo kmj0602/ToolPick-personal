@@ -1,7 +1,6 @@
 package toolpick.backend.service;
 
 import java.util.List;
-import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
@@ -14,7 +13,7 @@ import toolpick.backend.repository.DemoRankingRepository;
 @Service
 public class DemoRankingService {
 
-    private static final Set<String> ALLOWED_CATEGORIES = Set.of(
+    public static final List<String> RANKED_CATEGORIES = List.of(
         "ai-agent",
         "dev-tools",
         "frontend",
@@ -22,8 +21,7 @@ public class DemoRankingService {
         "data",
         "devops",
         "security",
-        "productivity",
-        "unknown"
+        "productivity"
     );
 
     private final DemoRankingRepository rankingRepository;
@@ -52,7 +50,7 @@ public class DemoRankingService {
     ) {
 
         if (categorySlug == null
-            || !ALLOWED_CATEGORIES.contains(categorySlug)) {
+            || (!RANKED_CATEGORIES.contains(categorySlug) && !"unknown".equals(categorySlug))) {
 
             throw new IllegalArgumentException(
                 "지원하지 않는 카테고리입니다: " + categorySlug

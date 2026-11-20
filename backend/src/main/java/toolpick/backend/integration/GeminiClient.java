@@ -49,6 +49,10 @@ public class GeminiClient {
         this.restClient = restClient;
     }
 
+    public boolean isConfigured() {
+        return apiKey != null && !apiKey.isBlank();
+    }
+
     /**
      * 전달받은 문장을 Gemini에 보내고 응답 텍스트를 반환합니다.
      *
@@ -57,7 +61,7 @@ public class GeminiClient {
      */
     public String generateText(String prompt) {
 
-        if (apiKey == null || apiKey.isBlank()) {
+        if (!isConfigured()) {
             throw new IllegalStateException(
                 "GEMINI_API_KEY 환경변수가 설정되지 않았습니다."
             );
