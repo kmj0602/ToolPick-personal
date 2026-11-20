@@ -38,3 +38,75 @@ jobs:
         run: >-
           bash ./mvnw -B -ntp verify
           -Dtest=DailyPipelineBatchTest,GitHubGraphQlErrorTest,RepositoryAnalysisBatchTest,GeminiClientRetryTest,BatchExecutionServiceTest,RepositoryAnalysisQualityTest,toolpick.backend.service.GitHubCollectionServiceTest,ToolPickMcpHttpTest
+
+  deployment-smoke:
+    name: 배포 이미지 및 PostgreSQL 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 배포 이미지 빌드
+        run: docker build --tag toolpick-web:ci backend
+
+      - name: 임시 PostgreSQL 및 읽기 계정 준비
+        run: |
+          docker network create toolpick-ci
+          docker run -d --name toolpick-ci-db --network toolpick-ci --network-alias db \
+            -e POSTGRES_DB=toolpick -e POSTGRES_PASSWORD=fixture-owner-password postgres:17
+          for attempt in {1..30}; do
+            if docker exec toolpick-ci-db pg_isready -h 127.0.0.1 -U postgres -d toolpick; then break; fi
+            sleep 2
+          done
+          docker exec toolpick-ci-db pg_isready -h 127.0.0.1 -U postgres -d toolpick
+
+          while IFS= read -r -d '' migration; do
+            docker exec -i toolpick-ci-db psql -U postgres -d toolpick -v ON_ERROR_STOP=1 < "$migration"
+          done < <(find backend/src/main/resources/db/migration -name 'V*.sql' -print0 | sort -zV)
+          docker exec -i toolpick-ci-db psql -U postgres -d toolpick -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE toolpick_reader LOGIN PASSWORD 'fixture-reader-password';
+          GRANT CONNECT ON DATABASE toolpick TO toolpick_reader;
+          GRANT USAGE ON SCHEMA public TO toolpick_reader;
+          GRANT SELECT ON repo, star_snapshot, demo_repo_classification, batch_execution TO toolpick_reader;
+
+          INSERT INTO repo (id, github_id, full_name, html_url) VALUES
+            (1, 101, 'sample/tool', 'https://github.com/sample/tool');
+          INSERT INTO demo_repo_classification (repo_id, category_slug, summary_ko) VALUES
+            (1, 'security', 'CI smoke test');
+          INSERT INTO star_snapshot (repo_id, snapshot_date, stars) VALUES
+            (1, '2026-11-13', 100), (1, '2026-11-20', 124);
+          SQL
+
+      - name: 배포 컨테이너에서 웹과 조회 API 확인
+        run: |
+          docker run -d --name toolpick-ci-web --network toolpick-ci --memory 512m --cpus 0.5 \
+            -p 127.0.0.1:18080:10000 -e PORT=10000 \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/toolpick \
+            -e SPRING_DATASOURCE_USERNAME=toolpick_reader \
+            -e SPRING_DATASOURCE_PASSWORD=fixture-reader-password toolpick-web:ci
+          base=http://127.0.0.1:18080
+          for attempt in {1..45}; do
+            if curl --silent --fail --max-time 4 "$base/actuator/health" >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent --show-error "$base/actuator/health" | jq -e '.status == "UP"'
+          curl --fail --silent --show-error "$base/" | grep -F 'AI에게 주간 순위 묻기'
+          curl --fail --silent --show-error "$base/rankings.html" | grep -F '전체 주간 순위'
+          curl --fail --silent --show-error "$base/api/demo/rankings/security" |
+            jq -e '.[0].full_name == "sample/tool" and .[0].star_change == 24'
+          curl --fail --silent --show-error "$base/api/demo/repository?name=sample%2Ftool" |
+            jq -e '.fullName == "sample/tool" and .weeklyChange == 24'
+          curl --fail --silent --show-error "$base/api/demo/discovery" |
+            jq -e '.latestDate == "2026-11-20"'
+          curl --fail --silent --show-error "$base/api/demo/status" |
+            jq -e '.total_repositories == 1 and .ranking_eligible_count == 1'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/mcp")" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/demo/ranking-questions")" = 404
+
+      - name: 실패한 배포 컨테이너 로그
+        if: failure()
+        run: |
+          docker logs toolpick-ci-web 2>&1 || true
+          docker logs toolpick-ci-db 2>&1 || true
