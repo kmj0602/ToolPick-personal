@@ -20,6 +20,7 @@ GitHub 오픈소스 도구를 수집하고 Gemini로 분류·요약하는 웹 �
 | 워크플로 | 실행 시점 | 역할 |
 | --- | --- | --- |
 | [ToolPick CI](.github/workflows/ci.yml) | 브랜치 푸시, Pull Request | Java 21로 빌드하고 지정된 테스트를 실행합니다. 이 테스트에는 Neon 접속 정보와 실제 GitHub·Gemini API 키가 필요 없습니다. |
+| [배포 이미지 확인](.github/workflows/ci.yml) | 브랜치 푸시, Pull Request | 배포용 Docker 이미지를 빌드하고, 임시 PostgreSQL에 읽기 전용 계정으로 연결해 상태·홈·순위 API를 검증합니다. |
 | [일일 통합 배치](.github/workflows/daily-pipeline.yml) | 매일 오전 3시 17분으로 예약(한국 시간), Actions 탭에서 수동 실행 가능 | 테스트를 생략하고 실행용 JAR를 빌드한 뒤, 웹 서버 없이 GitHub 수집 → Gemini 분석을 실행합니다. |
 
 일일 배치는 같은 Neon DB에 쓰는 예약 실행과 수동 실행이 겹치지 않도록 동시 실행을 제한합니다. 배치 건수와 결과는 Actions 실행의 **Summary**에서 확인할 수 있습니다. 배치에서 사용하는 인증 정보는 GitHub Actions Secrets에서 관리합니다.
@@ -51,6 +52,35 @@ Neon을 사용한다면 JDBC 주소와 해당 DB 계정 정보로 바꿉니다. 
 | 저장소 상세 | 순위나 탐색에서 저장소 이름을 선택 |
 
 웹 화면 조회에는 DB 연결이 필요합니다. 개발용 DB가 비어 있으면 목록과 순위도 비어 있을 수 있습니다. GitHub 토큰과 Gemini 키는 수집·분석 배치 실행에 사용합니다.
+
+## Render에 웹 배포하기
+
+[render.yaml](render.yaml)은 `myungjun`을 대상으로 Render Docker 웹 서비스를 구성합니다. 서비스는 Render의 `PORT` 값을 사용하고, `/actuator/health`에서 HTTP와 DB 연결 상태를 확인합니다. 홈, 주간 순위, 신규 발견, 저장소 상세, 데이터 현황을 공개 주소에서 열 수 있습니다.
+
+1. Neon에서 이미 마이그레이션이 적용된 DB를 선택합니다. 배포 웹용으로 별도의 로그인 역할을 생성하고, 해당 데이터베이스 연결과 아래 네 테이블에 대한 조회 권한을 부여합니다.
+
+   ```sql
+   CREATE ROLE toolpick_web LOGIN PASSWORD '<별도의 강한 비밀번호>';
+   GRANT CONNECT ON DATABASE "toolpick_DB" TO toolpick_web;
+   GRANT USAGE ON SCHEMA public TO toolpick_web;
+   GRANT SELECT ON public.repo, public.star_snapshot,
+       public.demo_repo_classification, public.batch_execution TO toolpick_web;
+   ```
+
+   예시의 DB 이름은 실제 이름에 맞게 바꿉니다. 이 역할의 접속 정보는 배포 웹 서비스에서 사용합니다. [Neon 역할 관리](https://neon.com/docs/manage/roles)
+
+2. Render Dashboard에서 **New → Blueprint**를 선택하고, GitHub 연결을 통해 `ToolPick-personal`의 `myungjun` 브랜치를 선택합니다.
+3. Blueprint가 요청하는 환경변수에 Neon의 JDBC 연결 정보를 입력합니다.
+
+   | 환경변수 | 값 |
+   | --- | --- |
+   | `SPRING_DATASOURCE_URL` | Neon에서 확인한 `jdbc:postgresql://`로 시작하는 JDBC URL과 SSL 옵션 |
+   | `SPRING_DATASOURCE_USERNAME` | 웹 배포용 읽기 역할 이름 |
+   | `SPRING_DATASOURCE_PASSWORD` | 해당 역할의 비밀번호 |
+
+4. 배포가 완료되면 Render에서 발급한 HTTPS 주소의 홈과 `/rankings.html`을 엽니다. `/actuator/health`가 `UP`인지 확인합니다.
+
+배포 컨테이너는 `deploy` 프로필로 조회 화면을 제공합니다. 수집과 분석은 GitHub Actions 일일 통합 배치에서 실행합니다. AI 질문과 MCP 도구는 아래의 로컬 `mcp` 프로필에서 확인할 수 있습니다. [Render Blueprint](https://render.com/docs/blueprint-spec)
 
 ## MCP로 조회하기
 
@@ -102,4 +132,4 @@ DB 환경변수에 더해 `GEMINI_API_KEY`를 설정하고 위와 같이 `mcp` �
 ## 다음 개발 과제
 
 1. 실제 Gemini 응답을 대표 표본으로 검토해 도구·가이드 구분, 카테고리 정확도, 한국어 요약의 사실성을 평가합니다. 기존 저장 결과의 재분류 범위는 평가 결과를 바탕으로 정합니다.
-2. 외부에서 웹 화면을 열 수 있도록 배포 환경과 DB 연결 설정을 마련하고, 순위·탐색·데이터 현황 화면의 디자인을 개선합니다.
+2. Render에서 읽기 전용 웹 서비스를 연결하고 실제 Neon 데이터로 공개 URL을 확인합니다.
