@@ -15,3 +15,15 @@ services:
         sync: false
       - key: SPRING_DATASOURCE_PASSWORD
         sync: false
+  - type: web
+    name: toolpick-public
+    runtime: static
+    branch: myungjun
+    buildCommand: node scripts/build-static-site.mjs
+    staticPublishPath: ./static-site
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SKIP_INSTALL_DEPS
+        value: 'true'
+      - key: TOOLPICK_SNAPSHOT_ORIGIN
+        value: https://toolpick-personal.onrender.com

@@ -51,6 +51,9 @@ jobs:
       - name: 배포 이미지 빌드
         run: docker build --tag toolpick-web:ci backend
 
+      - name: 정적 게시 검증 테스트
+        run: node --test scripts/build-static-site.test.mjs
+
       - name: 임시 PostgreSQL 및 읽기 계정 준비
         run: |
           docker network create toolpick-ci
@@ -104,6 +107,15 @@ jobs:
             jq -e '.total_repositories == 1 and .ranking_eligible_count == 1'
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/mcp")" = 404
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/demo/ranking-questions")" = 404
+
+      - name: 실제 조회 API로 정적 사이트 생성
+        run: |
+          TOOLPICK_SNAPSHOT_ORIGIN=http://127.0.0.1:18080 node scripts/build-static-site.mjs
+          test -f static-site/index.html
+          test -f static-site/rankings.html
+          test -f static-site/discovery.html
+          jq -e '.collectedDate == "2026-11-20" and .rankings.security[0].star_change == 24' \
+            static-site/data/toolpick-snapshot.json
 
       - name: 실패한 배포 컨테이너 로그
         if: failure()

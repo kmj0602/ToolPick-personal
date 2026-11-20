@@ -82,6 +82,16 @@ Neon을 사용한다면 JDBC 주소와 해당 DB 계정 정보로 바꿉니다. 
 
 배포 컨테이너는 `deploy` 프로필로 조회 화면을 제공합니다. 수집과 분석은 GitHub Actions 일일 통합 배치에서 실행합니다. AI 질문과 MCP 도구는 아래의 로컬 `mcp` 프로필에서 확인할 수 있습니다. [Render Blueprint](https://render.com/docs/blueprint-spec)
 
+## 무료 정적 사이트로 순위 제공하기
+
+Blueprint 동기화 뒤 Render의 **Resources**에서 정적 서비스 `toolpick-public`을 엽니다. 이 서비스의 공개 URL에서 홈, 주간 순위, 신규 발견을 볼 수 있습니다. 브라우저는 마지막 수집일과 함께 게시된 JSON을 읽습니다. 저장소 상세와 데이터 현황 링크는 기존 웹 서비스로 이동합니다.
+
+1. Render에서 정적 서비스 `toolpick-public`의 **Deploys**를 열어 첫 배포가 성공했는지 확인합니다. 배포가 실패했다면 기존 API 주소를 가리키는 `TOOLPICK_SNAPSHOT_ORIGIN`과 빌드 로그를 확인합니다.
+2. 같은 정적 서비스의 **Settings → Deploy Hook**에서 훅을 복사합니다.
+3. GitHub 개인 저장소의 **Settings → Secrets and variables → Actions → New repository secret**에 `RENDER_STATIC_DEPLOY_HOOK` 이름으로 등록합니다. 다음 일일 통합 배치가 성공하면 정적 사이트의 갱신을 요청합니다. 배포 성공은 Render **Deploys**에서 확인합니다. [Render 배포 훅 안내](https://render.com/docs/deploy-hooks)
+
+빌드 시 기존 웹 서비스의 공개 API에서 최신 수집일, 전체·카테고리별 순위와 신규 발견을 읽습니다. 응답이 누락되거나 수집일이 서로 다르면 빌드가 실패하고, Render는 직전 성공 게시본을 계속 제공합니다. 최초 성공 배포부터 공개 주소를 사용할 수 있습니다. [Render 정적 배포](https://render.com/docs/static-sites#immediate-cache-invalidation)
+
 ## MCP로 조회하기
 
 MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장소 상세 정보를 조회할 수 있습니다. 두 도구는 웹 API와 같은 조회 로직을 사용합니다.
