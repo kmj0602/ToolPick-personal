@@ -39,7 +39,7 @@ class ToolPickMcpHttpConfiguration {
             }
             chain.doFilter(request, response);
         });
-        registration.addUrlPatterns(endpoint, RankingQuestionController.PATH);
+        registration.addUrlPatterns(endpoint, RankingQuestionController.PATH, RankingQuestionController.REPOSITORY_PATH);
         return registration;
     }
 }

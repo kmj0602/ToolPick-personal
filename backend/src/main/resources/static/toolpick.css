@@ -331,6 +331,33 @@ a:focus-visible,button:focus-visible,input:focus-visible {
     font-weight:700;
     white-space:nowrap
 }
+.ask-detail-toggle {
+    margin:4px 0 4px 8px;
+    padding:3px 8px;
+    border:1px solid var(--line);
+    border-radius:7px;
+    background:#fff;
+    color:var(--purple);
+    font-size:12px;
+    font-weight:700
+}
+.ask-detail-toggle[aria-expanded=true],.ask-detail-toggle:hover {
+    background:#f1edff;
+    border-color:#cdbfff
+}
+.ask-repository-detail {
+    margin:8px 0 3px;
+    padding:10px 12px;
+    border-radius:8px;
+    background:var(--wash)
+}
+.ask-repository-detail p {
+    margin:0 0 4px;
+    overflow-wrap:anywhere
+}
+.ask-repository-detail p:last-child {
+    margin-bottom:0
+}
 .status-toolbar {
     align-items:center;
     justify-content:space-between;
