@@ -220,6 +220,43 @@ class ToolPickMcpHttpTest {
         assertThat(questionStatus("이번 주 보안 도구 순위는?")).isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 
+    @Test
+    void rankingAnswerShowsTheSameRepositoryThroughMcpWithoutASecondGeminiCall() throws Exception {
+        stubDetail(100);
+
+        JsonNode detail = web.get().uri("/api/demo/ranking-questions/repository?name={name}", REPO)
+            .retrieve().body(JsonNode.class);
+        assertThat(detail).isEqualTo(
+            web.get().uri("/api/demo/repository?name={name}", REPO).retrieve().body(JsonNode.class));
+        assertThat(detail.path("summaryKo").asString()).isEqualTo(SUMMARY);
+        verifyNoInteractions(gemini);
+    }
+
+    @Test
+    void rankingAnswerSupportsMissingComparisonSnapshot() throws Exception {
+        stubDetail(null);
+        JsonNode detail = web.get().uri("/api/demo/ranking-questions/repository?name={name}", REPO)
+            .retrieve().body(JsonNode.class);
+        assertThat(detail.path("currentStars").asInt()).isEqualTo(124);
+        assertThat(detail.path("weeklyChange").isNull()).isTrue();
+        assertThat(detail.path("startDate").isNull()).isTrue();
+    }
+
+    @Test
+    void rankingAnswerDistinguishesInvalidMissingAndFailedRepositoryLookups() {
+        when(jdbc.query(contains("WHERE r.full_name = ?"),
+            ArgumentMatchers.<RowMapper<DemoRepositoryDetail>>any(), eq("example/unavailable")))
+            .thenThrow(new DataAccessResourceFailureException("test data source"));
+        assertThat(repositoryStatus("invalid")).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(repositoryStatus("example/missing")).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(repositoryStatus("example/unavailable")).isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    private HttpStatus repositoryStatus(String name) {
+        return web.get().uri("/api/demo/ranking-questions/repository?name={name}", name)
+            .exchange((request, response) -> HttpStatus.valueOf(response.getStatusCode().value()));
+    }
+
     private HttpStatus questionStatus(String question) {
         return web.post().uri("/api/demo/ranking-questions").body(Map.of("question", question))
             .exchange((request, response) -> HttpStatus.valueOf(response.getStatusCode().value()));

@@ -141,12 +141,68 @@ async function rankingQuestions() {
     };
     const retryMessage = '순위를 가져오지 못했습니다. 잠시 뒤 다시 질문해 주세요.';
     let pending = false;
+    let openDetails = null;
+
+    function closeDetails() {
+        if (!openDetails) return;
+        openDetails.request.abort();
+        openDetails.button.setAttribute('aria-expanded', 'false');
+        openDetails.panel.hidden = true;
+        openDetails.panel.replaceChildren();
+        openDetails = null;
+    }
+
+    async function toggleDetails(fullName, button, panel) {
+        const wasOpen = openDetails?.button === button;
+        closeDetails();
+        if (wasOpen) return;
+
+        const request = new AbortController();
+        openDetails = { request, button, panel };
+        button.setAttribute('aria-expanded', 'true');
+        panel.hidden = false;
+        const status = node('p', 'hint', '저장소 정보를 불러오는 중입니다.');
+        status.setAttribute('role', 'status');
+        panel.append(status);
+        try {
+            const url = endpoint + '/repository?' + new URLSearchParams({ name: fullName });
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json' },
+                signal: request.signal
+            });
+            if (request.signal.aborted) return;
+            if (response.status === 404) {
+                status.textContent = 'ToolPick에서 이 저장소를 찾을 수 없습니다.';
+                return;
+            }
+            if (!response.ok) throw new Error('Repository lookup failed');
+            const detail = await response.json();
+            if (request.signal.aborted) return;
+            if (detail.fullName !== fullName) throw new Error('Unexpected repository');
+            status.textContent = labels[detail.categorySlug] || detail.categorySlug || '미분류';
+            panel.append(node('p', 'description', detail.summaryKo || '저장된 한국어 요약이 없습니다.'));
+            const weeklyChange = detail.weeklyChange == null
+                ? '비교 기록 부족'
+                : (detail.weeklyChange > 0 ? '+' : '') + fmt(detail.weeklyChange);
+            panel.append(node('p', 'hint', '마지막 수집 스타 ' + fmt(detail.currentStars) +
+                ' · 7일 스타 순변화 ' + weeklyChange));
+            if (detail.latestDate) {
+                const dates = detail.startDate
+                    ? '비교 기간 ' + detail.startDate + ' ~ ' + detail.latestDate
+                    : '마지막 수집일 ' + detail.latestDate;
+                panel.append(node('p', 'hint', dates));
+            }
+        } catch {
+            if (!request.signal.aborted) status.textContent = '저장소 정보를 가져오지 못했습니다. 다시 시도해 주세요.';
+        }
+    }
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
         if (pending || input.disabled) return;
 
         const question = input.value.trim();
+        closeDetails();
         results.replaceChildren();
         if (!question) {
             message.textContent = errors[400];
@@ -175,7 +231,7 @@ async function rankingQuestions() {
             }
             const first = items[0];
             message.textContent = title + ' · ' + first.start_date + ' ~ ' + first.end_date;
-            for (const item of items) {
+            for (const [index, item] of items.entries()) {
                 const row = node('li');
                 const name = node('a', 'name', item.full_name);
                 name.href = detailURL(item.full_name, 'ranking');
@@ -189,6 +245,17 @@ async function rankingQuestions() {
                     link.setAttribute('aria-label', item.full_name + ' GitHub 저장소');
                     row.append(link);
                 }
+                const panel = node('section', 'ask-repository-detail');
+                panel.id = 'ask-repository-' + index;
+                panel.hidden = true;
+                panel.setAttribute('aria-label', item.full_name + ' 저장소 설명');
+                const details = node('button', 'ask-detail-toggle', '도구 설명');
+                details.type = 'button';
+                details.setAttribute('aria-label', item.full_name + ' 도구 설명');
+                details.setAttribute('aria-controls', panel.id);
+                details.setAttribute('aria-expanded', 'false');
+                details.addEventListener('click', () => toggleDetails(item.full_name, details, panel));
+                row.append(details, panel);
                 results.append(row);
             }
         } catch {
