@@ -28,6 +28,9 @@
                     새로고침
                 </button>
             </div>
+            <p id="publication-note" class="hint" hidden>
+                일일 배치 후 게시된 집계입니다. 버튼을 누르면 최신 게시본을 다시 불러옵니다.
+            </p>
         </section>
 
         <div id="status-content" aria-live="polite">
@@ -47,7 +50,8 @@
     <script>
         "use strict";
 
-        const STATUS_API_URL = "/api/demo/status";
+        const isStatic = document.querySelector('meta[name="toolpick-archive-origin"]') !== null;
+        const statusUrl = isStatic ? "/data/toolpick-snapshot.json" : "/api/demo/status";
 
         const statusContent =
             document.getElementById("status-content");
@@ -57,6 +61,11 @@
 
         const refreshButton =
             document.getElementById("refresh-button");
+
+        if (isStatic) {
+            document.getElementById("publication-note").hidden = false;
+            refreshButton.textContent = "게시본 다시 불러오기";
+        }
 
         function createElement(tag, className, text) {
             const element = document.createElement(tag);
@@ -145,8 +154,8 @@
         }
 
         function renderStatus(data) {
-            snapshotDate.textContent =
-                `최근 수집일: ${formatDate(data.latest_snapshot_date)}`;
+            const dateLabel = isStatic ? "게시본 수집일" : "최근 수집일";
+            snapshotDate.textContent = `${dateLabel}: ${formatDate(data.latest_snapshot_date)}`;
 
             const grid = createElement(
                 "div",
@@ -187,7 +196,7 @@
                 createStatusCard(
                     "순위 후보",
                     data.ranking_eligible_count,
-                    "현재 전체 순위 조건을 충족한 저장소",
+                    "전체 순위 조건을 충족한 저장소",
                     true
                 )
             );
@@ -195,7 +204,7 @@
             statusContent.replaceChildren(grid);
 
             const staleBatchCount = data.stale_batch_count;
-            if (Number.isSafeInteger(staleBatchCount) && staleBatchCount > 0) {
+            if (!isStatic && Number.isSafeInteger(staleBatchCount) && staleBatchCount > 0) {
                 const notice = createElement("div", "panel status-warning");
                 const count = staleBatchCount.toLocaleString("ko-KR");
                 const oldestId = data.oldest_stale_batch_id;
@@ -222,7 +231,7 @@
 
             try {
                 const response = await fetch(
-                    STATUS_API_URL,
+                    statusUrl,
                     {
                         cache: "no-store"
                     }
@@ -232,12 +241,15 @@
                     throw new Error(`HTTP ${response.status}`);
                 }
 
-                const data = await response.json();
+                const payload = await response.json();
+                const data = isStatic ? payload?.status : payload;
 
                 if (
                     data === null ||
                     typeof data !== "object" ||
-                    Array.isArray(data)
+                    Array.isArray(data) ||
+                    (isStatic && (typeof data.latest_snapshot_date !== "string" ||
+                        data.latest_snapshot_date !== payload.collectedDate))
                 ) {
                     throw new Error(
                         "예상하지 못한 API 응답 형식"
@@ -256,8 +268,9 @@
                     "최근 수집일을 확인하지 못했습니다.";
 
                 showState(
-                    "데이터 현황을 불러오지 못했습니다. "
-                        + "백엔드 서버와 현황 API를 확인해 주세요."
+                    isStatic
+                        ? "게시된 데이터 현황을 불러오지 못했습니다. 게시본을 다시 불러와 주세요."
+                        : "데이터 현황을 불러오지 못했습니다. 백엔드 서버와 현황 API를 확인해 주세요."
                 );
 
             } finally {

@@ -8,6 +8,10 @@ const categories = ['all', 'ai-agent', 'dev-tools', 'frontend', 'backend', 'data
 const snapshotPath = 'data/toolpick-snapshot.json';
 const dateFormat = /^\d{4}-\d{2}-\d{2}$/;
 const detailFetchBatchSize = 4;
+const publicStatusCounts = [
+    'total_repositories', 'latest_snapshot_count', 'analysis_record_count',
+    'pending_analysis_count', 'unknown_count', 'ranking_eligible_count'
+];
 
 function apiOrigin(value) {
     const url = new URL(value);
@@ -33,8 +37,8 @@ async function fetchJson(origin, path, request, timeout) {
 
 function validateStatus(status) {
     if (typeof status?.latest_snapshot_date !== 'string' || !dateFormat.test(status.latest_snapshot_date) ||
-        !Number.isInteger(status.latest_snapshot_count) || status.latest_snapshot_count < 1 ||
-        !Number.isInteger(status.ranking_eligible_count) || status.ranking_eligible_count < 0) {
+        publicStatusCounts.some(key => !Number.isSafeInteger(status[key]) || status[key] < 0) ||
+        status.latest_snapshot_count < 1) {
         throw new Error('ToolPick returned an incomplete collection status.');
     }
 }
@@ -114,12 +118,15 @@ async function collectSnapshot(origin, request) {
         Object.values(rankings).flat(), discovery.repositories);
     const endStatus = await fetchJson(origin, '/api/demo/status', request, 20_000);
     validateStatus(endStatus);
-    if (['latest_snapshot_date', 'latest_snapshot_count', 'ranking_eligible_count',
-        'analysis_record_count', 'pending_analysis_count'].some(key => status[key] !== endStatus[key]) ||
+    const statusKeys = ['latest_snapshot_date', ...publicStatusCounts];
+    if (statusKeys.some(key => status[key] !== endStatus[key]) ||
         rankings.all.length !== Math.min(status.ranking_eligible_count, 10)) {
         throw new Error('The collection changed during publication. Try again after the batch completes.');
     }
-    return { collectedDate, discovery, rankings, details };
+    return {
+        collectedDate, discovery, rankings, details,
+        status: Object.fromEntries(statusKeys.map(key => [key, status[key]]))
+    };
 }
 
 export async function buildStaticSite({
@@ -131,11 +138,9 @@ export async function buildStaticSite({
     const origin = apiOrigin(inputOrigin);
     const snapshot = await collectSnapshot(origin, request);
     await mkdir(join(output, 'data'), { recursive: true });
-    for (const file of ['index.html', 'rankings.html', 'discovery.html', 'repository.html']) {
+    for (const file of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html']) {
         const html = await readFile(join(source, file), 'utf8');
-        const published = html
-            .replace('</head>', `    <meta name="toolpick-archive-origin" content="${origin}">\n</head>`)
-            .replaceAll('href="/status.html"', `href="${origin}/status.html"`);
+        const published = html.replace('</head>', `    <meta name="toolpick-archive-origin" content="${origin}">\n</head>`);
         await writeFile(join(output, file), published);
     }
     for (const file of ['toolpick.css', 'toolpick.js']) {
