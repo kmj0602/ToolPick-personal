@@ -69,8 +69,10 @@ function getSnapshot() {
     });
     return snapshotRequest;
 }
-function detailURL(name,from) {
-    return (snapshotOrigin || '')+'/repository.html?name='+encodeURIComponent(name)+'&from='+encodeURIComponent(from);
+function detailURL(name, from, category) {
+    const params = new URLSearchParams({ name, from });
+    if (category && category !== 'all') params.set('category', category);
+    return '/repository.html?' + params;
 }
 function todayKST() {
     const parts=new Intl.DateTimeFormat('en-CA', {
@@ -128,7 +130,7 @@ async function ranking() {
         for (const { item, i } of filtered) {
             const li=node('li');
             const a=node('a','row');
-            a.href=detailURL(item.full_name,'ranking');
+            a.href=detailURL(item.full_name, 'ranking', category);
             const rank=node('span','rank',String(i+1).padStart(2,'0'));
             const body=node('div');
             body.append(node('div','name',item.full_name),node('p','description',item.summary_ko||'한국어 요약이 없습니다.'),node('div','meta',labels[item.category_slug]||item.category_slug||'미분류'),node('span','row-action','상세 보기 →'));
@@ -462,7 +464,10 @@ async function detail() {
         back.href = '/';
         back.textContent = '← 개발 도구 찾기로 돌아가기';
     } else {
-        back.href = '/rankings.html';
+        const category = query.get('category');
+        back.href = Object.hasOwn(labels, category)
+            ? '/rankings.html?' + new URLSearchParams({ category })
+            : '/rankings.html';
         back.textContent = '← 주간 순위로 돌아가기';
     }
 
@@ -472,7 +477,19 @@ async function detail() {
     }
 
     try {
-        const r = await getJSON('/api/demo/repository?name=' + encodeURIComponent(name));
+        let r;
+        if (snapshotOrigin) {
+            const { details } = await getSnapshot();
+            if (!details || !Object.hasOwn(details, name)) {
+                const liveLink = node('a', 'primary', '기존 웹에서 저장소 보기');
+                liveLink.href = snapshotOrigin + detailURL(name, from || 'ranking', query.get('category'));
+                box.replaceChildren(node('p', 'description', '이 저장소는 현재 게시본에 포함되어 있지 않습니다.'), liveLink);
+                return;
+            }
+            r = details[name];
+        } else {
+            r = await getJSON('/api/demo/repository?name=' + encodeURIComponent(name));
+        }
         box.replaceChildren();
         box.append(
             node('span', 'badge', labels[r.categorySlug] || r.categorySlug || '미분류'),
@@ -522,7 +539,9 @@ async function detail() {
             box.append(node('p', 'detail-link-note', '유효한 GitHub 주소를 확인할 수 없습니다.'));
         }
     } catch {
-        box.textContent = '저장소 정보를 불러오지 못했습니다. 서버 상태와 저장소 이름을 확인해 주세요.';
+        box.textContent = snapshotOrigin
+            ? '게시된 저장소 정보를 불러오지 못했습니다. 새로고침해 다시 시도해 주세요.'
+            : '저장소 정보를 불러오지 못했습니다. 서버 상태와 저장소 이름을 확인해 주세요.';
     }
 }
 
