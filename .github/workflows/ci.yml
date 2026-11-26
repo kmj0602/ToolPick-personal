@@ -114,7 +114,9 @@ jobs:
           test -f static-site/index.html
           test -f static-site/rankings.html
           test -f static-site/discovery.html
-          jq -e '.collectedDate == "2026-11-20" and .rankings.security[0].star_change == 24' \
+          test -f static-site/repository.html
+          jq -e '.collectedDate == "2026-11-20" and .rankings.security[0].star_change == 24 and
+            .details["sample/tool"].latestDate == .collectedDate and .details["sample/tool"].weeklyChange == 24' \
             static-site/data/toolpick-snapshot.json
 
       - name: 실패한 배포 컨테이너 로그

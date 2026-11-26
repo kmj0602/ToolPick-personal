@@ -7,6 +7,7 @@ const defaultSource = fileURLToPath(new URL('../backend/src/main/resources/stati
 const categories = ['all', 'ai-agent', 'dev-tools', 'frontend', 'backend', 'data', 'devops', 'security', 'productivity'];
 const snapshotPath = 'data/toolpick-snapshot.json';
 const dateFormat = /^\d{4}-\d{2}-\d{2}$/;
+const detailFetchBatchSize = 4;
 
 function apiOrigin(value) {
     const url = new URL(value);
@@ -50,6 +51,41 @@ async function waitForStatus(origin, request) {
     }
 }
 
+async function collectDetails(origin, request, collectedDate, rankingRows, discoveries) {
+    const names = [...new Set([
+        ...rankingRows.map(row => row.full_name),
+        ...discoveries.map(item => item.fullName)
+    ])];
+    const entries = [];
+    for (let offset = 0; offset < names.length; offset += detailFetchBatchSize) {
+        const group = await Promise.all(names.slice(offset, offset + detailFetchBatchSize).map(async name => {
+            const detail = await fetchJson(origin, '/api/demo/repository?name=' + encodeURIComponent(name),
+                request, 20_000);
+            if (detail?.fullName !== name || detail.latestDate !== collectedDate ||
+                !Number.isInteger(detail.currentStars) || detail.currentStars < 0) {
+                throw new Error(`The repository detail for ${name} does not match the latest collection.`);
+            }
+            return [name, detail];
+        }));
+        entries.push(...group);
+    }
+
+    const details = Object.fromEntries(entries);
+    const rankChanged = rankingRows.some(row => {
+        const detail = details[row.full_name];
+        return detail.startDate !== row.start_date || detail.weeklyChange !== row.star_change ||
+            detail.currentStars !== row.end_stars || detail.categorySlug !== row.category_slug;
+    });
+    const discoveryChanged = discoveries.some(item => {
+        const detail = details[item.fullName];
+        return detail.firstSeen !== item.firstSeen || detail.currentStars !== item.stars;
+    });
+    if (rankChanged || discoveryChanged) {
+        throw new Error('The repository details do not match the published lists.');
+    }
+    return details;
+}
+
 async function collectSnapshot(origin, request) {
     const status = await waitForStatus(origin, request);
     validateStatus(status);
@@ -74,6 +110,8 @@ async function collectSnapshot(origin, request) {
         }
         rankings[category] = rows;
     }
+    const details = await collectDetails(origin, request, collectedDate,
+        Object.values(rankings).flat(), discovery.repositories);
     const endStatus = await fetchJson(origin, '/api/demo/status', request, 20_000);
     validateStatus(endStatus);
     if (['latest_snapshot_date', 'latest_snapshot_count', 'ranking_eligible_count',
@@ -81,7 +119,7 @@ async function collectSnapshot(origin, request) {
         rankings.all.length !== Math.min(status.ranking_eligible_count, 10)) {
         throw new Error('The collection changed during publication. Try again after the batch completes.');
     }
-    return { collectedDate, discovery, rankings };
+    return { collectedDate, discovery, rankings, details };
 }
 
 export async function buildStaticSite({
@@ -93,7 +131,7 @@ export async function buildStaticSite({
     const origin = apiOrigin(inputOrigin);
     const snapshot = await collectSnapshot(origin, request);
     await mkdir(join(output, 'data'), { recursive: true });
-    for (const file of ['index.html', 'rankings.html', 'discovery.html']) {
+    for (const file of ['index.html', 'rankings.html', 'discovery.html', 'repository.html']) {
         const html = await readFile(join(source, file), 'utf8');
         const published = html
             .replace('</head>', `    <meta name="toolpick-archive-origin" content="${origin}">\n</head>`)
