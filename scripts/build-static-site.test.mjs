@@ -13,7 +13,11 @@ const rank = {
     start_date: '2026-11-13', end_date: date, end_stars: 124
 };
 const discovery = { latestDate: date, repositories: [{ fullName: 'example/new-tool', firstSeen: date, stars: 31 }] };
-const status = { latest_snapshot_date: date, latest_snapshot_count: 12, ranking_eligible_count: 1 };
+const publicStatus = {
+    latest_snapshot_date: date, total_repositories: 15, latest_snapshot_count: 12,
+    analysis_record_count: 13, pending_analysis_count: 3, unknown_count: 2, ranking_eligible_count: 1
+};
+const status = { ...publicStatus, stale_batch_count: 1, oldest_stale_batch_id: 27 };
 const rankedDetail = {
     fullName: rank.full_name, categorySlug: rank.category_slug, latestDate: date,
     currentStars: rank.end_stars, startDate: rank.start_date, weeklyChange: rank.star_change,
@@ -47,7 +51,7 @@ async function directory(t) {
     return output;
 }
 
-test('publishes four static pages and dated details for each distinct listed repository', async t => {
+test('publishes five static pages, dated repository details and only public status counts', async t => {
     const output = await directory(t);
     const request = api();
     const names = [];
@@ -58,6 +62,7 @@ test('publishes four static pages and dated details for each distinct listed rep
     } });
     const published = JSON.parse(await readFile(join(output, 'data/toolpick-snapshot.json'), 'utf8'));
     assert.equal(published.collectedDate, date);
+    assert.deepEqual(published.status, publicStatus);
     assert.deepEqual(published.rankings.all, [rank]);
     assert.deepEqual(published.rankings.security, [rank]);
     assert.deepEqual(published.rankings.data, []);
@@ -65,13 +70,14 @@ test('publishes four static pages and dated details for each distinct listed rep
     assert.deepEqual(published.discovery, discovery);
     assert.deepEqual(published.details, details);
     assert.deepEqual(names.sort(), Object.keys(details).sort());
-    for (const page of ['index.html', 'rankings.html', 'discovery.html', 'repository.html']) {
+    for (const page of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html']) {
         const html = await readFile(join(output, page), 'utf8');
         assert.ok(html.includes('name="toolpick-archive-origin" content="' + origin + '"'));
-        assert.ok(html.includes('href="' + origin + '/status.html"'));
+        assert.ok(html.includes('href="/status.html"'));
     }
     assert.deepEqual((await readdir(output)).sort(), [
-        'data', 'discovery.html', 'index.html', 'rankings.html', 'repository.html', 'toolpick.css', 'toolpick.js'
+        'data', 'discovery.html', 'index.html', 'rankings.html', 'repository.html', 'status.html',
+        'toolpick.css', 'toolpick.js'
     ]);
 });
 
@@ -96,15 +102,24 @@ test('rejects dates that differ between the ranking and discovery data', async t
     assert.deepEqual(await readdir(output), []);
 });
 
-test('rejects a snapshot that changes during the publish build', async t => {
+test('rejects a snapshot when a published count changes without a change to the collection date', async t => {
     const output = await directory(t);
     let calls = 0;
     const request = api({
         '/api/demo/status': () => Response.json({
-            ...status, latest_snapshot_count: status.latest_snapshot_count + calls++
+            ...status, unknown_count: status.unknown_count + calls++
         })
     });
     await assert.rejects(buildStaticSite({ origin, output, request }), /changed during publication/);
+    assert.deepEqual(await readdir(output), []);
+});
+
+test('rejects a status response with a missing public count', async t => {
+    const output = await directory(t);
+    const request = api({
+        '/api/demo/status': () => Response.json({ ...status, total_repositories: undefined })
+    });
+    await assert.rejects(buildStaticSite({ origin, output, request }), /incomplete collection status/);
     assert.deepEqual(await readdir(output), []);
 });
 
