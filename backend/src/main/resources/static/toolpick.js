@@ -222,7 +222,7 @@ function publishedSearch() {
                 results.append(row);
             }
             answer.hidden = false;
-            if (focusResults || location.hash === '#search-answer') {
+            if (document.body.dataset.homeMode === 'search' && (focusResults || location.hash === '#search-answer')) {
                 $('search-answer-title').focus({ preventScroll: true });
                 answer.scrollIntoView({ block: 'nearest' });
             }
@@ -233,7 +233,6 @@ function publishedSearch() {
         }
     }
 
-    form.hidden = false;
     date.hidden = false;
     getSnapshot().then(({ collectedDate }) => {
         date.textContent = '마지막 수집일 ' + collectedDate;
@@ -251,6 +250,20 @@ function publishedSearch() {
     });
     input.value = cleanSearchQuery(new URLSearchParams(location.search).get('q'));
     render(input.value);
+}
+
+function setupHomeModes() {
+    const controls = $('home-modes');
+    const buttons = [...controls.querySelectorAll('[data-mode]')];
+    function select(mode) {
+        document.body.dataset.homeMode = mode;
+        $('home-search').hidden = mode !== 'search';
+        $('ask-form').hidden = mode !== 'ask';
+        buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+    }
+    controls.hidden = !snapshotOrigin;
+    buttons.forEach(button => button.addEventListener('click', () => select(button.dataset.mode)));
+    select(snapshotOrigin ? 'search' : 'ask');
 }
 
 async function rankingQuestions() {
@@ -272,56 +285,39 @@ async function rankingQuestions() {
     let openDetails = null;
     const showTopics = () => {
         const topicList = $('topic-list');
-        const preview = $('topic-preview');
-        let selected = null;
-        const showPreview = slug => {
-            const active = slug || selected;
-            $('topic-name').textContent = active ? labels[active] : '카테고리 미리보기';
-            $('topic-description').textContent = active ? topicDescriptions[active]
-                : '카테고리에 마우스를 올리거나 선택해 보세요.';
-            preview.classList.toggle('has-topic', Boolean(active));
-        };
         for (const [slug, label] of categories) {
             if (!Object.hasOwn(topicDescriptions, slug)) continue;
-            const item = node('button', 'topic-button', label);
-            item.type = 'button';
-            item.setAttribute('aria-pressed', 'false');
-            const hint = node('span', 'visually-hidden', topicDescriptions[slug]);
+            const item = node(snapshotOrigin ? 'a' : 'button', 'topic-button');
+            const title = node('span', 'topic-label', label);
+            title.id = 'topic-label-' + slug;
+            const hint = node('span', 'topic-description', topicDescriptions[slug]);
             hint.id = 'topic-hint-' + slug;
+            item.setAttribute('aria-labelledby', title.id);
             item.setAttribute('aria-describedby', hint.id);
             const arrow = node('span', 'topic-arrow', '→');
             arrow.setAttribute('aria-hidden', 'true');
-            item.append(arrow);
-            item.addEventListener('pointerenter', event => {
-                if (event.pointerType !== 'touch') showPreview(slug);
-            });
-            item.addEventListener('pointerleave', () => {
-                showPreview(document.activeElement === item ? slug : null);
-            });
-            item.addEventListener('focus', () => showPreview(slug));
-            item.addEventListener('blur', () => showPreview(null));
-            item.addEventListener('click', () => {
-                if (snapshotOrigin) {
-                    location.href = '/rankings.html?category=' + encodeURIComponent(slug);
-                    return;
-                }
-                selected = slug;
-                topicList.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
-                item.setAttribute('aria-pressed', 'true');
-                showPreview(slug);
-                input.value = '이번 주 ' + label + ' 도구 순위는?';
-                if (window.matchMedia('(hover: hover)').matches) input.focus();
-            });
-            topicList.append(item, hint);
+            item.append(title, arrow, hint);
+            if (snapshotOrigin) {
+                item.href = '/rankings.html?' + new URLSearchParams({ category: slug });
+            } else {
+                item.type = 'button';
+                item.setAttribute('aria-pressed', 'false');
+                item.addEventListener('click', () => {
+                    topicList.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+                    item.setAttribute('aria-pressed', 'true');
+                    input.value = '이번 주 ' + label + ' 도구 순위는?';
+                    if (window.matchMedia('(hover: hover)').matches) input.focus();
+                });
+            }
+            topicList.append(item);
         }
     };
+    setupHomeModes();
     showTopics();
     if (snapshotOrigin) {
-        document.querySelector('.topic-help').textContent = '카테고리를 선택하면 해당 주간 순위를 열어요.';
         $('public-ask-scope').hidden = false;
         publishedSearch();
     }
-    form.hidden = false;
 
     function closeDetails() {
         if (!openDetails) return;
@@ -463,7 +459,7 @@ async function rankingQuestions() {
                 results.append(row);
             }
             answer.hidden = false;
-            if (answer.getBoundingClientRect().top > window.innerHeight - 120) {
+            if (document.body.dataset.homeMode === 'ask' && answer.getBoundingClientRect().top > window.innerHeight - 120) {
                 answer.scrollIntoView({ block: 'start' });
             }
         } catch {

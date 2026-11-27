@@ -72,6 +72,7 @@ test('publishes six static pages, dated repository details and only public statu
     assert.deepEqual(published.details, details);
     assert.deepEqual(names.sort(), Object.keys(details).sort());
     const home = await readFile(join(output, 'index.html'), 'utf8');
+    assert.ok(home.includes('id="home-modes"'));
     assert.ok(home.includes('id="home-search"'));
     assert.ok(home.includes('id="home-search-results"'));
     for (const page of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html', 'mcp.html']) {
@@ -79,6 +80,7 @@ test('publishes six static pages, dated repository details and only public statu
         assert.ok(html.includes('name="toolpick-archive-origin" content="' + origin + '"'));
         assert.ok(html.includes('href="/status.html"'));
         assert.ok(html.includes('href="/mcp.html"'));
+        assert.ok(html.includes('pretendardvariable-dynamic-subset.min.css'));
     }
     const mcp = await readFile(join(output, 'mcp.html'), 'utf8');
     assert.ok(mcp.includes('https://toolpick-personal.onrender.com/public-mcp'));
