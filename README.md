@@ -104,7 +104,11 @@ Blueprint 동기화 뒤 Render의 **Resources**에서 정적 서비스 `toolpick
 
 MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장소 상세 정보를 조회할 수 있습니다. 두 도구는 웹 API와 같은 조회 로직을 사용합니다.
 
-공개 사이트의 **MCP 연결 안내**에서 Codex CLI와 Claude Code에 원격 MCP를 등록하고, 대화에서 보안 도구 순위와 저장소 상세를 함께 요청하는 방법을 볼 수 있습니다. [ToolPick MCP 연결 안내](https://toolpick-public.onrender.com/mcp.html)
+### ChatGPT와 Claude 웹 채팅에서 사용하기
+
+공개 서버 주소는 `https://toolpick-personal.onrender.com/public-mcp`이고 별도 인증 없이 연결합니다. ChatGPT의 **Plugins → Add custom MCP server**에서 **No authentication**을, Claude의 **Customize → Connectors → Add custom connector**에서 필요하면 **No sign-in**을 선택합니다. ChatGPT에서 커스텀 MCP를 추가할 수 있는지는 계정과 워크스페이스 설정에 따라 달라집니다. [ChatGPT 설정 문서](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Claude 설정 문서](https://claude.com/docs/connectors/custom/add-unlisted)
+
+공개 MCP는 공개 사이트와 같은 일일 게시본 JSON에서 순위와 상세를 읽습니다. Codex CLI나 Claude Code에서도 같은 공개 주소를 사용할 수 있습니다. 공개 사이트의 **MCP 연결 안내**에서 등록 명령과 첫 질문을 확인할 수 있습니다. [ToolPick MCP 연결 안내](https://toolpick-public.onrender.com/mcp.html)
 
 ### 로컬에서 확인하기
 
@@ -125,7 +129,7 @@ MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장
 
 로컬 `mcp` 프로필은 서버를 `127.0.0.1`에 바인딩합니다. Eclipse에서 실행하려면 같은 DB 환경변수와 `SPRING_PROFILES_ACTIVE=mcp`를 설정합니다.
 
-### Render에서 원격 연결 활성화하기
+### 토큰으로 최신 DB를 조회하는 원격 연결 활성화하기
 
 1. 비밀번호 관리자에서 무작위 토큰을 만듭니다. 32~128자의 영문·숫자·밑줄·하이픈을 사용할 수 있습니다. Render의 `toolpick-personal` 웹 서비스 **Environment**에서 `TOOLPICK_REMOTE_MCP_TOKEN`에 토큰을 저장하고, `TOOLPICK_REMOTE_MCP_ENABLED`를 `true`로 설정한 뒤 웹 서비스를 배포합니다.
 2. MCP Inspector에서 서버를 **Streamable HTTP**로 추가합니다. 주소는 `https://toolpick-personal.onrender.com/mcp`입니다. Inspector의 로컬 프록시를 사용하고 서버 설정의 사용자 지정 헤더에 `Authorization`을 추가합니다. 값에는 `Bearer ` 뒤에 같은 토큰을 붙입니다. 토큰은 GitHub 파일이나 내보낸 설정에 저장하지 마세요. [MCP Inspector 서버 설정](https://github.com/modelcontextprotocol/inspector/blob/main/docs/mcp-server-configuration.md)

@@ -657,7 +657,7 @@ function mcpGuide() {
     const message = $('mcp-copy-status');
     if (snapshotOrigin) {
         document.querySelectorAll('[data-mcp-endpoint]').forEach(element => {
-            element.textContent = snapshotOrigin + '/mcp';
+            element.textContent = snapshotOrigin + '/public-mcp';
         });
     }
     if (!navigator.clipboard?.writeText) return;

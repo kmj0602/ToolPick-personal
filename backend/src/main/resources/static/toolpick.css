@@ -870,6 +870,9 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
 .mcp-guide-help {
     margin:26px 0 34px;
 }
+details.mcp-guide-panel + details.mcp-guide-panel {
+    margin-top:12px;
+}
 @media (max-width:760px) {
     .mcp-guide-grid {
         grid-template-columns:1fr;

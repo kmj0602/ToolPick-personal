@@ -81,11 +81,14 @@ test('publishes six static pages, dated repository details and only public statu
         assert.ok(html.includes('href="/mcp.html"'));
     }
     const mcp = await readFile(join(output, 'mcp.html'), 'utf8');
-    assert.ok(mcp.includes('Authorization: Bearer &lt;접속 토큰&gt;'));
+    assert.ok(mcp.includes('https://toolpick-personal.onrender.com/public-mcp'));
     assert.ok(mcp.includes('toolpick_weekly_rankings'));
     assert.ok(mcp.includes('toolpick_repository_detail'));
-    assert.ok(mcp.includes('--bearer-token-env-var TOOLPICK_REMOTE_MCP_TOKEN'));
-    assert.ok(mcp.includes("Authorization: Bearer ${TOOLPICK_REMOTE_MCP_TOKEN}"));
+    assert.ok(mcp.includes('No authentication'));
+    assert.ok(mcp.includes('No sign-in'));
+    assert.ok(mcp.includes('codex mcp add toolpick-public'));
+    assert.ok(mcp.includes('claude mcp add --transport http --scope user toolpick-public'));
+    assert.ok(!mcp.includes('TOOLPICK_REMOTE_MCP_TOKEN'));
     assert.ok(mcp.includes('1위 저장소의 한국어 요약'));
     assert.deepEqual((await readdir(output)).sort(), [
         'data', 'discovery.html', 'index.html', 'mcp.html', 'rankings.html', 'repository.html', 'status.html',
