@@ -798,6 +798,11 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
     margin:0 0 10px;
     font-size:20px;
 }
+.mcp-guide-panel h3 {
+    margin:0 0 10px;
+    color:var(--ink);
+    font-size:18px;
+}
 .mcp-guide-panel p,.mcp-guide-help {
     color:var(--muted);
 }
@@ -847,6 +852,20 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
     color:var(--accent);
     text-decoration:underline;
     text-underline-offset:3px;
+}
+.mcp-example-prompt,.mcp-code {
+    margin:14px 0;
+    padding:12px 15px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--wash);
+    color:var(--ink);
+}
+.mcp-code {
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    word-break:normal;
+    font-size:13px;
 }
 .mcp-guide-help {
     margin:26px 0 34px;

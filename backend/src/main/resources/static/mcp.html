@@ -3,10 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="ToolPick의 원격 MCP에 연결하고 주간 순위와 저장소 상세를 조회하는 방법입니다.">
-    <title>MCP 연결 | ToolPick</title>
-    <link rel="stylesheet" href="/toolpick.css?v=9">
-    <script src="/toolpick.js?v=10" defer></script>
+    <meta name="description" content="Codex와 Claude Code에서 ToolPick MCP를 연결하고 첫 질문을 하는 방법입니다.">
+    <title>MCP 연결 안내 | ToolPick</title>
+    <link rel="stylesheet" href="/toolpick.css?v=10">
+    <script src="/toolpick.js?v=11" defer></script>
 </head>
 <body data-page="mcp-guide">
     <header class="top">
@@ -16,14 +16,14 @@
                 <a href="/rankings.html">주간 순위</a>
                 <a href="/discovery.html">신규 발견</a>
                 <a href="/status.html">데이터 현황</a>
-                <a href="/mcp.html" aria-current="page">MCP 연결</a>
+                <a href="/mcp.html" aria-current="page">MCP 연결 안내</a>
             </nav>
         </div>
     </header>
     <main class="wrap">
         <section class="hero" aria-labelledby="mcp-title">
-            <h1 id="mcp-title">ToolPick MCP 연결</h1>
-            <p>MCP 클라이언트에서 ToolPick의 주간 순위와 저장소 상세를 읽을 수 있습니다.</p>
+            <h1 id="mcp-title">ToolPick MCP 연결 안내</h1>
+            <p>Codex나 Claude Code에 연결해 주간 순위와 저장소 상세를 대화에서 조회할 수 있습니다.</p>
         </section>
         <div class="mcp-guide-grid">
             <section class="panel mcp-guide-panel" aria-labelledby="mcp-connect-title">
@@ -35,7 +35,7 @@
                     <dt>서버 주소</dt>
                     <dd>
                         <div class="mcp-endpoint">
-                            <code id="mcp-endpoint">https://toolpick-personal.onrender.com/mcp</code>
+                            <code id="mcp-endpoint" data-mcp-endpoint>https://toolpick-personal.onrender.com/mcp</code>
                             <button id="mcp-copy" class="primary" type="button" hidden>주소 복사</button>
                         </div>
                         <p id="mcp-copy-status" class="hint" role="status"></p>
@@ -43,31 +43,58 @@
                     <dt>사용자 지정 헤더</dt>
                     <dd><code>Authorization: Bearer &lt;접속 토큰&gt;</code></dd>
                 </dl>
-                <p>MCP Inspector의 서버 <strong>Settings</strong>에서 헤더를 추가하세요. 연결 모드가 표시되면 <strong>Via Proxy</strong>를 선택합니다.</p>
-                <a class="mcp-doc-link" href="https://github.com/modelcontextprotocol/inspector/blob/main/docs/mcp-server-configuration.md">MCP Inspector 설정 문서 ↗</a>
             </section>
-            <section class="panel mcp-guide-panel" aria-labelledby="mcp-tools-title">
-                <h2 id="mcp-tools-title">두 도구 확인하기</h2>
-                <ol class="mcp-guide-steps">
-                    <li>연결한 서버의 <strong>Tools → List Tools</strong>에서 도구 두 개를 확인합니다.</li>
-                    <li>
-                        <code>toolpick_weekly_rankings</code>에 <code>category</code> 값으로
-                        <code>security</code> 또는 <code>all</code>을 넣고 <strong>Execute Tool</strong>을 누릅니다.
-                        결과의 <code>full_name</code>과 7일간 스타 변화를 확인합니다.
-                    </li>
-                    <li>
-                        <code>toolpick_repository_detail</code>의 <code>fullName</code>에
-                        앞에서 받은 저장소 이름을 넣고 실행합니다. 한국어 요약, 수집일, GitHub 링크가 표시됩니다.
-                    </li>
-                </ol>
+            <section class="panel mcp-guide-panel" aria-labelledby="mcp-prompt-title">
+                <h2 id="mcp-prompt-title">연결 후 첫 질문</h2>
+                <blockquote class="mcp-example-prompt">
+                    ToolPick으로 이번 주 보안 도구 상위 3개를 찾아줘. 1위 저장소의 한국어 요약,
+                    비교 기간, 스타 증가량, GitHub 링크도 보여줘.
+                </blockquote>
+                <p>AI가 <code>toolpick_weekly_rankings</code>로 보안 순위를 조회하고, 1위 저장소를
+                    <code>toolpick_repository_detail</code>로 확인하면 연결이 완료된 것입니다.</p>
                 <p>공개 사이트는 일일 게시본을, MCP는 서버의 최신 조회 결과를 사용합니다. 수집일을 비교하면 기준을 확인할 수 있습니다.</p>
             </section>
         </div>
+        <section class="mcp-guide-help" aria-labelledby="mcp-clients-title">
+            <h2 id="mcp-clients-title">AI 클라이언트에 등록하기</h2>
+            <p>Windows PowerShell에서 아래 명령으로 토큰을 입력합니다. 이후 사용할 클라이언트를 <strong>같은 창</strong>에서 실행하세요.</p>
+            <pre class="mcp-code"><code>$toolpickToken = Read-Host 'ToolPick 접속 토큰' -AsSecureString
+$env:TOOLPICK_REMOTE_MCP_TOKEN = [System.Net.NetworkCredential]::new('', $toolpickToken).Password
+Remove-Variable toolpickToken</code></pre>
+            <div class="mcp-guide-grid">
+                <section class="panel mcp-guide-panel" aria-labelledby="mcp-codex-title">
+                    <h3 id="mcp-codex-title">Codex CLI</h3>
+                    <p>ChatGPT 계정으로 Codex CLI에 로그인한 상태에서 서버를 등록합니다.</p>
+                    <pre class="mcp-code"><code>codex mcp add toolpick --url <span data-mcp-endpoint>https://toolpick-personal.onrender.com/mcp</span> --bearer-token-env-var TOOLPICK_REMOTE_MCP_TOKEN
+codex</code></pre>
+                    <a class="mcp-doc-link" href="https://learn.chatgpt.com/docs/extend/mcp">Codex MCP 설정 문서 ↗</a>
+                </section>
+                <section class="panel mcp-guide-panel" aria-labelledby="mcp-claude-code-title">
+                    <h3 id="mcp-claude-code-title">Claude Code</h3>
+                    <p>Claude 계정으로 Claude Code에 로그인한 상태에서 서버를 등록합니다.</p>
+                    <pre class="mcp-code"><code>claude mcp add --transport http --scope user toolpick <span data-mcp-endpoint>https://toolpick-personal.onrender.com/mcp</span> --header 'Authorization: Bearer ${TOOLPICK_REMOTE_MCP_TOKEN}'
+claude</code></pre>
+                    <a class="mcp-doc-link" href="https://code.claude.com/docs/en/mcp">Claude Code MCP 설정 문서 ↗</a>
+                </section>
+            </div>
+            <p>등록은 한 번만 합니다. 새 PowerShell 창에서는 토큰을 다시 입력하고 사용할 클라이언트를 실행합니다.
+                대화에서 <code>/mcp</code>로 <code>toolpick</code> 연결을 먼저 확인할 수 있습니다.</p>
+        </section>
+        <details class="panel mcp-guide-panel">
+            <summary>MCP Inspector로 도구 직접 확인하기</summary>
+            <p>서버의 <strong>Settings</strong>에서 헤더를 추가하세요. 연결 모드가 표시되면 <strong>Via Proxy</strong>를 선택합니다.</p>
+            <ol class="mcp-guide-steps">
+                <li>연결한 서버의 <strong>Tools → List Tools</strong>에서 두 도구를 확인합니다.</li>
+                <li><code>toolpick_weekly_rankings</code>의 <code>category</code>에 <code>security</code> 또는 <code>all</code>을 넣고 실행합니다.</li>
+                <li>결과의 <code>full_name</code>을 <code>toolpick_repository_detail</code>의 <code>fullName</code>에 넣고 실행합니다.</li>
+            </ol>
+            <a class="mcp-doc-link" href="https://github.com/modelcontextprotocol/inspector/blob/main/docs/mcp-server-configuration.md">MCP Inspector 설정 문서 ↗</a>
+        </details>
         <section class="mcp-guide-help" aria-labelledby="mcp-help-title">
             <h2 id="mcp-help-title">연결이 안 될 때</h2>
             <ul>
-                <li><strong>401</strong> — 헤더에 <code>Bearer</code>와 토큰 사이 공백이 있는지, 토큰이 맞는지 확인합니다.</li>
-                <li><strong>403</strong> — Inspector의 프록시를 통해 연결하고 있는지 확인합니다.</li>
+                <li><strong>401</strong> — 클라이언트를 토큰을 입력한 PowerShell 창에서 실행했는지, 토큰이 맞는지 확인합니다.</li>
+                <li><strong>403</strong> — Inspector를 쓰는 경우 프록시 모드를 확인합니다.</li>
                 <li><strong>404 또는 503</strong> — 운영자에게 원격 MCP 활성화와 서버 상태를 확인합니다.</li>
             </ul>
         </section>
