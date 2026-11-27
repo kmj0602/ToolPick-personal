@@ -86,7 +86,7 @@ Neon을 사용한다면 JDBC 주소와 해당 DB 계정 정보로 바꿉니다. 
 
 Blueprint 동기화 뒤 Render의 **Resources**에서 정적 서비스 `toolpick-public`을 엽니다. 공개 사이트의 홈, 주간 순위, 신규 발견, 목록에 게시된 저장소 상세와 데이터 현황은 같은 수집일의 JSON을 읽습니다. 이전에 저장한 상세 링크의 저장소가 최신 게시본에 없으면 상세 화면에 **기존 웹에서 저장소 보기** 링크가 나타납니다.
 
-공개 홈의 **개발 도구 검색**은 주간 순위와 신규 발견에 게시된 저장소의 이름과 한국어 요약을 검색합니다. 결과에서 상세를 연 뒤 **검색 결과로 돌아가기**를 누르면 같은 검색어로 목록을 다시 볼 수 있습니다.
+공개 홈의 **검색**과 **AI에게 묻기**는 같은 입력 영역에서 전환할 수 있습니다. **개발 도구 검색**은 주간 순위와 신규 발견에 게시된 저장소의 이름과 한국어 요약을 검색합니다. 결과에서 상세를 연 뒤 **검색 결과로 돌아가기**를 누르면 같은 검색어로 목록을 다시 볼 수 있습니다.
 
 공개 데이터 현황에는 게시본 수집일과 수집·분석·순위 집계 6개를 표시합니다. **게시본 다시 불러오기**는 현재 배포된 JSON을 다시 읽습니다. 배치 종료 경고와 Neon 이력 번호는 기존 웹 서비스의 데이터 현황에서 확인합니다.
 
@@ -150,11 +150,11 @@ Gemini는 질문에 맞는 순위 카테고리만 분류합니다. 순위와 비
 
 DB 환경변수에 더해 `GEMINI_API_KEY`를 설정하고 위와 같이 `mcp` 프로필로 시작합니다. Eclipse에서는 기존 실행 설정의 **Environment** 탭에 키를 추가한 뒤 서버를 다시 실행합니다.
 
-홈의 **AI에게 주간 순위 묻기**에 “이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?”을 입력합니다. 카테고리에 마우스를 올리거나 키보드로 이동하면 설명을 확인할 수 있고, 선택하면 입력창에 예시 질문이 채워집니다. Gemini가 질문을 카테고리로 분류하면 ToolPick이 로컬 MCP 순위 도구를 호출해 저장소, 스타 증가량, 비교 날짜, GitHub 링크를 표시합니다.
+홈의 **AI에게 주간 순위 묻기**에 “이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?”을 입력합니다. 카테고리 카드에서 설명을 확인할 수 있고, 카드를 선택하면 입력창에 예시 질문이 채워집니다. Gemini가 질문을 카테고리로 분류하면 ToolPick이 로컬 MCP 순위 도구를 호출해 저장소, 스타 증가량, 비교 날짜, GitHub 링크를 표시합니다.
 
 답변에서 저장소 옆의 **도구 설명**을 누르면 MCP 상세 조회 결과가 같은 목록 안에서 열립니다. 저장된 한국어 요약, 카테고리, 마지막 스타 수, 주간 변화와 관측 날짜를 확인할 수 있습니다.
 
-질문 입력과 예시는 [Vercel AI Chatbot](https://github.com/vercel/chatbot), 카테고리 미리보기는 [shadcn/ui Hover Card](https://ui.shadcn.com/docs/components/base/hover-card), 저장소 목록의 정보 배치는 [Primer ActionList](https://primer.style/product/components/action-list/)의 패턴을 참고했습니다. 화면은 Spring Boot가 제공하는 HTML, CSS, JavaScript로 구성합니다.
+검색과 탐색 배치는 Vercel Templates, 저장소 목록의 정보 순서는 GitHub Trending, 메뉴와 콘텐츠 구획은 Linear를 참고했습니다. [Vercel Templates](https://vercel.com/templates) · [GitHub Trending](https://github.com/trending) · [Linear](https://linear.app/changelog)
 
 ## 개선 이력
 
