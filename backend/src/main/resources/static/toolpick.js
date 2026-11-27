@@ -655,7 +655,11 @@ function mcpGuide() {
     const endpoint = $('mcp-endpoint');
     const copy = $('mcp-copy');
     const message = $('mcp-copy-status');
-    if (snapshotOrigin) endpoint.textContent = snapshotOrigin + '/mcp';
+    if (snapshotOrigin) {
+        document.querySelectorAll('[data-mcp-endpoint]').forEach(element => {
+            element.textContent = snapshotOrigin + '/mcp';
+        });
+    }
     if (!navigator.clipboard?.writeText) return;
 
     copy.hidden = false;

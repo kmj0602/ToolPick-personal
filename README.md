@@ -104,7 +104,7 @@ Blueprint 동기화 뒤 Render의 **Resources**에서 정적 서비스 `toolpick
 
 MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장소 상세 정보를 조회할 수 있습니다. 두 도구는 웹 API와 같은 조회 로직을 사용합니다.
 
-공개 사이트의 **MCP 연결** 메뉴에서 접속 주소, 인증 헤더 형식과 도구 호출 순서를 볼 수 있습니다. [ToolPick MCP 연결 안내](https://toolpick-public.onrender.com/mcp.html)
+공개 사이트의 **MCP 연결 안내**에서 Codex CLI와 Claude Code에 원격 MCP를 등록하고, 대화에서 보안 도구 순위와 저장소 상세를 함께 요청하는 방법을 볼 수 있습니다. [ToolPick MCP 연결 안내](https://toolpick-public.onrender.com/mcp.html)
 
 ### 로컬에서 확인하기
 
