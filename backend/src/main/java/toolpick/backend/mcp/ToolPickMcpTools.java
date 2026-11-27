@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +15,8 @@ import toolpick.backend.service.DemoRankingService;
 import toolpick.backend.service.DemoRepositoryDetailService;
 
 @Component
-@Profile("mcp")
+@Profile({"mcp", "deploy"})
+@ConditionalOnProperty(name = "spring.ai.mcp.server.enabled", havingValue = "true")
 public class ToolPickMcpTools {
     public static final String WEEKLY_RANKINGS_TOOL = "toolpick_weekly_rankings";
     public static final String REPOSITORY_DETAIL_TOOL = "toolpick_repository_detail";

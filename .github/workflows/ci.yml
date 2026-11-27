@@ -37,7 +37,7 @@ jobs:
       - name: 빌드 및 테스트
         run: >-
           bash ./mvnw -B -ntp verify
-          -Dtest=DailyPipelineBatchTest,GitHubGraphQlErrorTest,RepositoryAnalysisBatchTest,GeminiClientRetryTest,BatchExecutionServiceTest,RepositoryAnalysisQualityTest,toolpick.backend.service.GitHubCollectionServiceTest,ToolPickMcpHttpTest,PublicRankingQuestionControllerTest
+          -Dtest=DailyPipelineBatchTest,GitHubGraphQlErrorTest,RepositoryAnalysisBatchTest,GeminiClientRetryTest,BatchExecutionServiceTest,RepositoryAnalysisQualityTest,toolpick.backend.service.GitHubCollectionServiceTest,ToolPickMcpHttpTest,ToolPickRemoteMcpHttpTest,PublicRankingQuestionControllerTest
 
   deployment-smoke:
     name: 배포 이미지 및 PostgreSQL 확인
@@ -106,6 +106,7 @@ jobs:
           curl --fail --silent --show-error "$base/api/demo/status" |
             jq -e '.total_repositories == 1 and .ranking_eligible_count == 1'
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/mcp")" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST "$base/mcp")" = 404
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/demo/ranking-questions")" = 404
           curl --silent --show-error --output /dev/null --dump-header public-ai.headers \
             -H 'Origin: https://toolpick-public.onrender.com' -H 'Content-Type: text/plain' \
@@ -133,8 +134,46 @@ jobs:
             (.status | (has("stale_batch_count") or has("oldest_stale_batch_id")) | not)' \
             static-site/data/toolpick-snapshot.json
 
+      - name: 배포 컨테이너에서 원격 MCP 확인
+        env:
+          TOOLPICK_REMOTE_MCP_TOKEN: fixture-token-only-for-mcp-testing-0001
+        run: |
+          docker stop --time 5 toolpick-ci-web >/dev/null
+          docker run -d --name toolpick-ci-mcp --network toolpick-ci --memory 512m --cpus 0.5 \
+            -p 127.0.0.1:18081:10000 -e PORT=10000 \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/toolpick \
+            -e SPRING_DATASOURCE_USERNAME=toolpick_reader \
+            -e SPRING_DATASOURCE_PASSWORD=fixture-reader-password \
+            -e TOOLPICK_REMOTE_MCP_ENABLED=true -e TOOLPICK_REMOTE_MCP_TOKEN toolpick-web:ci
+          base=http://127.0.0.1:18081
+          for attempt in {1..45}; do
+            if curl --silent --fail --max-time 4 "$base/actuator/health" >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent --show-error "$base/actuator/health" | jq -e '.status == "UP"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST "$base/mcp")" = 401
+
+          rpc() {
+            curl --fail --silent --show-error --max-time 15 \
+              -H "Authorization: Bearer $TOOLPICK_REMOTE_MCP_TOKEN" \
+              -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
+              -H 'MCP-Protocol-Version: 2025-11-25' --data "$1" "$base/mcp"
+          }
+          rpc '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"toolpick-ci","version":"1"}}}' |
+            jq -e '.result.serverInfo.name == "toolpick"'
+          rpc '{"jsonrpc":"2.0","method":"notifications/initialized"}' >/dev/null
+          rpc '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' |
+            jq -e '.result.tools |
+              (map(.name) | sort) == ["toolpick_repository_detail", "toolpick_weekly_rankings"] and
+              all(.[]; .annotations.readOnlyHint == true)'
+          rpc '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"toolpick_weekly_rankings","arguments":{"category":"security"}}}' |
+            jq -e '.result.structuredContent.items[0] | .full_name == "sample/tool" and .star_change == 24 and .end_date == "2026-11-20"'
+          rpc '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"toolpick_repository_detail","arguments":{"fullName":"sample/tool"}}}' |
+            jq -e '.result.structuredContent | .fullName == "sample/tool" and .weeklyChange == 24 and .summaryKo == "CI smoke test"'
+
       - name: 실패한 배포 컨테이너 로그
         if: failure()
         run: |
           docker logs toolpick-ci-web 2>&1 || true
+          docker logs toolpick-ci-mcp 2>&1 || true
           docker logs toolpick-ci-db 2>&1 || true
