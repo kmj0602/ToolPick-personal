@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,11 +17,14 @@ public class BatchExecutionService {
     private static final Logger log = LoggerFactory.getLogger(BatchExecutionService.class);
     private final BatchExecutionRepository repository;
     private final String summaryPath;
+    private final String outputPath;
 
     public BatchExecutionService(BatchExecutionRepository repository,
-            @Value("${GITHUB_STEP_SUMMARY:}") String summaryPath) {
+            @Value("${GITHUB_STEP_SUMMARY:}") String summaryPath,
+            @Value("${GITHUB_OUTPUT:}") String outputPath) {
         this.repository = repository;
         this.summaryPath = summaryPath;
+        this.outputPath = outputPath;
     }
 
     public long startCollection() {
@@ -35,9 +39,11 @@ public class BatchExecutionService {
         return id;
     }
 
-    public void completeCollection(long id, int searchedCount, int trackedCount) {
+    public void completeCollection(long id, LocalDate snapshotDate, int searchedCount, int trackedCount) {
         repository.complete(id, searchedCount, trackedCount, null);
-        appendSummary("  - 성공 · 검색 저장 %d건 · 추가 추적 %d건".formatted(searchedCount, trackedCount));
+        appendSummary("  - 성공 · 수집일 %s · 검색 저장 %d건 · 추가 추적 %d건"
+            .formatted(snapshotDate, searchedCount, trackedCount));
+        appendActionsLine(outputPath, "collected_date=" + snapshotDate, "출력");
     }
 
     public void completeAnalysis(long id, int analyzedCount) {
@@ -67,12 +73,16 @@ public class BatchExecutionService {
     }
 
     private void appendSummary(String line) {
-        if (summaryPath.isBlank()) return;
+        appendActionsLine(summaryPath, line, "요약");
+    }
+
+    private void appendActionsLine(String path, String line, String kind) {
+        if (path.isBlank()) return;
         try {
-            Files.writeString(Path.of(summaryPath), line + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.writeString(Path.of(path), line + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException | InvalidPathException | SecurityException error) {
-            // 요약 파일 오류로 배치 상태나 원래 예외를 바꾸지 않습니다.
-            log.warn("Actions 배치 요약 쓰기 실패: 오류 종류={}", error.getClass().getSimpleName());
+            // Actions 파일 오류로 DB에 기록된 배치 상태나 원래 예외를 바꾸지 않습니다.
+            log.warn("Actions 배치 {} 쓰기 실패: 오류 종류={}", kind, error.getClass().getSimpleName());
         }
     }
 }

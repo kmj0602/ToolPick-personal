@@ -90,7 +90,11 @@ Blueprint 동기화 뒤 Render의 **Resources**에서 정적 서비스 `toolpick
 
 1. Render에서 정적 서비스 `toolpick-public`의 **Deploys**를 열어 첫 배포가 성공했는지 확인합니다. 배포가 실패했다면 기존 API 주소를 가리키는 `TOOLPICK_SNAPSHOT_ORIGIN`과 빌드 로그를 확인합니다.
 2. 같은 정적 서비스의 **Settings → Deploy Hook**에서 훅을 복사합니다.
-3. GitHub 개인 저장소의 **Settings → Secrets and variables → Actions → New repository secret**에 `RENDER_STATIC_DEPLOY_HOOK` 이름으로 등록합니다. 다음 일일 통합 배치가 성공하면 정적 사이트의 갱신을 요청합니다. 배포 성공은 Render **Deploys**에서 확인합니다. [Render 배포 훅 안내](https://render.com/docs/deploy-hooks)
+3. GitHub 개인 저장소의 **Settings → Secrets and variables → Actions → New repository secret**에 `RENDER_STATIC_DEPLOY_HOOK` 이름으로 등록합니다. 다음 일일 통합 배치가 성공하면 정적 사이트의 갱신을 요청합니다. [Render 배포 훅 안내](https://render.com/docs/deploy-hooks)
+
+일일 통합 배치의 **Summary**에서 배포 요청 접수와 공개 게시 결과를 확인할 수 있습니다. 게시 확인은 공개 JSON의 수집일과 데이터 현황 날짜가 배치 수집일과 일치하고, 게시본이 배포 요청 이후에 생성됐을 때 성공합니다. 기본 확인 주소는 `https://toolpick-public.onrender.com`이며, 주소를 바꾼 경우 GitHub Actions 저장소 변수 `TOOLPICK_PUBLIC_SITE_URL`에 새 HTTPS 사이트 주소를 설정합니다.
+
+7분 안에 확인할 수 없으면 **게시 지연 또는 실패**로 표시됩니다. Render **Deploys**에서 해당 요청의 배포 상태와 빌드 로그를 확인하세요. 이후 배포가 완료된 경우 공개 사이트의 **데이터 현황**에서 게시본 수집일을 확인할 수 있습니다.
 
 빌드 시 기존 웹 서비스의 공개 API에서 최신 수집일과 집계, 전체·카테고리별 순위, 신규 발견, 각 목록에 포함된 저장소 상세를 읽습니다. 응답이 누락되거나 빌드 도중 집계가 바뀌거나 목록과 상세의 수집일 또는 스타 수가 다르면 빌드가 실패하고, Render는 직전 성공 게시본을 계속 제공합니다. 최초 성공 배포부터 공개 주소를 사용할 수 있습니다. [Render 정적 배포](https://render.com/docs/static-sites#immediate-cache-invalidation)
 

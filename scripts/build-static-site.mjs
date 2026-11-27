@@ -124,7 +124,7 @@ async function collectSnapshot(origin, request) {
         throw new Error('The collection changed during publication. Try again after the batch completes.');
     }
     return {
-        collectedDate, discovery, rankings, details,
+        collectedDate, generatedAt: new Date().toISOString(), discovery, rankings, details,
         status: Object.fromEntries(statusKeys.map(key => [key, status[key]]))
     };
 }

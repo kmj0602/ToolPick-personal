@@ -151,7 +151,7 @@ public class GitHubCollectionBatch implements ApplicationRunner {
             throw e;
         }
         // 수집이 성공해도 이력 DB 갱신 실패는 상위로 전달합니다.
-        executionService.completeCollection(executionId, result.searchedCount(), result.trackedCount());
+        executionService.completeCollection(executionId, snapshotDate, result.searchedCount(), result.trackedCount());
         log.info("GitHub 저장소 수집 완료: date={}, 검색 저장={}개, 추가 추적={}개",
             snapshotDate, result.searchedCount(), result.trackedCount());
     }
