@@ -283,10 +283,10 @@ a:focus-visible,button:focus-visible,input:focus-visible {
     padding:11px 16px;
     font-weight:700
 }
-.ask-submit {
+.home-submit {
     border:0
 }
-.ask-submit:disabled {
+.home-submit:disabled {
     opacity:.6;
     cursor:default
 }
@@ -582,10 +582,10 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
     border-color:var(--accent);
     background:#fff;
 }
-.home-field .ask-submit {
+.home-field .home-submit {
     white-space:nowrap;
 }
-.home-field .ask-submit span {
+.home-field .home-submit span {
     margin-inline-start:3px;
 }
 .ask-status {
@@ -691,6 +691,28 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
 .answer-header p,.ask-results {
     margin:0;
 }
+.search-results {
+    margin:0;
+    overflow:hidden;
+}
+.search-results li + li {
+    border-top:1px solid var(--line);
+}
+.search-results .row {
+    padding:14px 18px;
+}
+.search-results .row-action {
+    color:var(--accent);
+    font-size:13px;
+    font-weight:730;
+    white-space:nowrap;
+}
+.search-results .row:is(:hover,:focus-visible) {
+    background:#f4faf4;
+}
+.search-results .row:focus-visible {
+    outline-offset:-3px;
+}
 .ask-results {
     padding:0;
     border:1px solid var(--line);
@@ -752,7 +774,7 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
     .home-topics {padding:17px}
     .home-grid {padding-top:38px}
     .home-field {grid-template-columns:minmax(0,1fr)}
-    .home-field .ask-submit {justify-self:start}
+    .home-field .home-submit {justify-self:start}
     .answer-row {grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:12px}
     .answer-actions {grid-column:2 / -1}
     .answer-row .ask-gain {font-size:12px}
