@@ -3,10 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Codex와 Claude Code에서 ToolPick MCP를 연결하고 첫 질문을 하는 방법입니다.">
+    <meta name="description" content="ChatGPT와 Claude에서 ToolPick MCP를 연결해 주간 순위와 저장소 상세를 조회하는 방법입니다.">
     <title>MCP 연결 안내 | ToolPick</title>
-    <link rel="stylesheet" href="/toolpick.css?v=10">
-    <script src="/toolpick.js?v=11" defer></script>
+    <link rel="stylesheet" href="/toolpick.css?v=11">
+    <script src="/toolpick.js?v=12" defer></script>
 </head>
 <body data-page="mcp-guide">
     <header class="top">
@@ -23,25 +23,25 @@
     <main class="wrap">
         <section class="hero" aria-labelledby="mcp-title">
             <h1 id="mcp-title">ToolPick MCP 연결 안내</h1>
-            <p>Codex나 Claude Code에 연결해 주간 순위와 저장소 상세를 대화에서 조회할 수 있습니다.</p>
+            <p>평소 쓰는 ChatGPT나 Claude에 연결하고, 대화에서 ToolPick의 주간 순위와 저장소 상세를 조회하세요.</p>
         </section>
         <div class="mcp-guide-grid">
             <section class="panel mcp-guide-panel" aria-labelledby="mcp-connect-title">
                 <h2 id="mcp-connect-title">연결 설정</h2>
-                <p>연결하려면 운영자가 발급한 접속 토큰이 필요합니다.</p>
+                <p>공개 연결은 ToolPick 사이트에 게시된 순위와 저장소 상세를 읽습니다.</p>
                 <dl class="mcp-guide-settings">
                     <dt>연결 방식</dt>
                     <dd>Streamable HTTP</dd>
                     <dt>서버 주소</dt>
                     <dd>
                         <div class="mcp-endpoint">
-                            <code id="mcp-endpoint" data-mcp-endpoint>https://toolpick-personal.onrender.com/mcp</code>
+                            <code id="mcp-endpoint" data-mcp-endpoint>https://toolpick-personal.onrender.com/public-mcp</code>
                             <button id="mcp-copy" class="primary" type="button" hidden>주소 복사</button>
                         </div>
                         <p id="mcp-copy-status" class="hint" role="status"></p>
                     </dd>
-                    <dt>사용자 지정 헤더</dt>
-                    <dd><code>Authorization: Bearer &lt;접속 토큰&gt;</code></dd>
+                    <dt>인증</dt>
+                    <dd>없음</dd>
                 </dl>
             </section>
             <section class="panel mcp-guide-panel" aria-labelledby="mcp-prompt-title">
@@ -52,37 +52,44 @@
                 </blockquote>
                 <p>AI가 <code>toolpick_weekly_rankings</code>로 보안 순위를 조회하고, 1위 저장소를
                     <code>toolpick_repository_detail</code>로 확인하면 연결이 완료된 것입니다.</p>
-                <p>공개 사이트는 일일 게시본을, MCP는 서버의 최신 조회 결과를 사용합니다. 수집일을 비교하면 기준을 확인할 수 있습니다.</p>
+                <p>공개 MCP와 사이트가 같은 일일 게시본을 사용합니다. 응답의 비교 기간을 확인하면 데이터 기준을 알 수 있습니다.</p>
             </section>
         </div>
         <section class="mcp-guide-help" aria-labelledby="mcp-clients-title">
-            <h2 id="mcp-clients-title">AI 클라이언트에 등록하기</h2>
-            <p>Windows PowerShell에서 아래 명령으로 토큰을 입력합니다. 이후 사용할 클라이언트를 <strong>같은 창</strong>에서 실행하세요.</p>
-            <pre class="mcp-code"><code>$toolpickToken = Read-Host 'ToolPick 접속 토큰' -AsSecureString
-$env:TOOLPICK_REMOTE_MCP_TOKEN = [System.Net.NetworkCredential]::new('', $toolpickToken).Password
-Remove-Variable toolpickToken</code></pre>
+            <h2 id="mcp-clients-title">내 AI의 채팅에 추가하기</h2>
             <div class="mcp-guide-grid">
-                <section class="panel mcp-guide-panel" aria-labelledby="mcp-codex-title">
-                    <h3 id="mcp-codex-title">Codex CLI</h3>
-                    <p>ChatGPT 계정으로 Codex CLI에 로그인한 상태에서 서버를 등록합니다.</p>
-                    <pre class="mcp-code"><code>codex mcp add toolpick --url <span data-mcp-endpoint>https://toolpick-personal.onrender.com/mcp</span> --bearer-token-env-var TOOLPICK_REMOTE_MCP_TOKEN
-codex</code></pre>
-                    <a class="mcp-doc-link" href="https://learn.chatgpt.com/docs/extend/mcp">Codex MCP 설정 문서 ↗</a>
+                <section class="panel mcp-guide-panel" aria-labelledby="mcp-chatgpt-title">
+                    <h3 id="mcp-chatgpt-title">ChatGPT 웹</h3>
+                    <ol class="mcp-guide-steps">
+                        <li><strong>Plugins → + → Add custom MCP server</strong>를 엽니다.</li>
+                        <li>이름에 <code>ToolPick</code>, 서버 주소에 위 URL을 넣고 <strong>No authentication</strong>을 선택합니다.</li>
+                        <li>플러그인을 만들고 설치합니다. 새 채팅에서 <code>@</code>를 입력해 <strong>ToolPick</strong>을 고른 뒤 질문합니다.</li>
+                    </ol>
+                    <p>커스텀 MCP를 추가할 수 있는 계정이나 워크스페이스가 필요합니다.</p>
+                    <a class="mcp-doc-link" href="https://chatgpt.com/plugins">ChatGPT Plugins 열기 ↗</a>
                 </section>
-                <section class="panel mcp-guide-panel" aria-labelledby="mcp-claude-code-title">
-                    <h3 id="mcp-claude-code-title">Claude Code</h3>
-                    <p>Claude 계정으로 Claude Code에 로그인한 상태에서 서버를 등록합니다.</p>
-                    <pre class="mcp-code"><code>claude mcp add --transport http --scope user toolpick <span data-mcp-endpoint>https://toolpick-personal.onrender.com/mcp</span> --header 'Authorization: Bearer ${TOOLPICK_REMOTE_MCP_TOKEN}'
-claude</code></pre>
-                    <a class="mcp-doc-link" href="https://code.claude.com/docs/en/mcp">Claude Code MCP 설정 문서 ↗</a>
+                <section class="panel mcp-guide-panel" aria-labelledby="mcp-claude-title">
+                    <h3 id="mcp-claude-title">Claude 웹</h3>
+                    <ol class="mcp-guide-steps">
+                        <li><strong>Customize → Connectors → Add → Custom</strong>을 엽니다. 유형을 묻는 화면에서는 <strong>Web</strong>을 선택합니다.</li>
+                        <li>이름에 <code>ToolPick</code>, 서버 주소에 위 URL을 넣고, 인증을 묻는다면 <strong>No sign-in</strong>을 선택합니다.</li>
+                        <li>새 채팅의 <strong>Connectors</strong>에서 <strong>ToolPick</strong>을 켜고 질문합니다.</li>
+                    </ol>
+                    <a class="mcp-doc-link" href="https://claude.ai/customize/connectors">Claude Connectors 열기 ↗</a>
                 </section>
             </div>
-            <p>등록은 한 번만 합니다. 새 PowerShell 창에서는 토큰을 다시 입력하고 사용할 클라이언트를 실행합니다.
-                대화에서 <code>/mcp</code>로 <code>toolpick</code> 연결을 먼저 확인할 수 있습니다.</p>
+            <p><a class="mcp-doc-link" href="https://developers.openai.com/api/docs/guides/custom-mcp-server">ChatGPT 설정 문서</a> ·
+                <a class="mcp-doc-link" href="https://claude.com/docs/connectors/custom/add-unlisted">Claude 설정 문서</a></p>
         </section>
         <details class="panel mcp-guide-panel">
+            <summary>Codex CLI 또는 Claude Code에서 사용하기</summary>
+            <p>터미널에서 사용할 클라이언트에 공개 주소를 등록합니다.</p>
+            <pre class="mcp-code"><code>codex mcp add toolpick-public --url <span data-mcp-endpoint>https://toolpick-personal.onrender.com/public-mcp</span>
+claude mcp add --transport http --scope user toolpick-public <span data-mcp-endpoint>https://toolpick-personal.onrender.com/public-mcp</span></code></pre>
+        </details>
+        <details class="panel mcp-guide-panel">
             <summary>MCP Inspector로 도구 직접 확인하기</summary>
-            <p>서버의 <strong>Settings</strong>에서 헤더를 추가하세요. 연결 모드가 표시되면 <strong>Via Proxy</strong>를 선택합니다.</p>
+            <p><strong>Streamable HTTP</strong>로 공개 주소를 추가합니다. 연결 모드가 표시되면 <strong>Via Proxy</strong>를 선택합니다.</p>
             <ol class="mcp-guide-steps">
                 <li>연결한 서버의 <strong>Tools → List Tools</strong>에서 두 도구를 확인합니다.</li>
                 <li><code>toolpick_weekly_rankings</code>의 <code>category</code>에 <code>security</code> 또는 <code>all</code>을 넣고 실행합니다.</li>
@@ -93,9 +100,8 @@ claude</code></pre>
         <section class="mcp-guide-help" aria-labelledby="mcp-help-title">
             <h2 id="mcp-help-title">연결이 안 될 때</h2>
             <ul>
-                <li><strong>401</strong> — 클라이언트를 토큰을 입력한 PowerShell 창에서 실행했는지, 토큰이 맞는지 확인합니다.</li>
-                <li><strong>403</strong> — Inspector를 쓰는 경우 프록시 모드를 확인합니다.</li>
-                <li><strong>404 또는 503</strong> — 운영자에게 원격 MCP 활성화와 서버 상태를 확인합니다.</li>
+                <li><strong>401</strong> — 등록한 주소의 끝이 <code>/public-mcp</code>인지 확인합니다.</li>
+                <li><strong>도구는 보이지만 조회에 실패</strong> — <a class="mcp-doc-link" href="/status.html">데이터 현황</a>의 게시본 수집일을 확인하고 잠시 후 다시 질문합니다.</li>
             </ul>
         </section>
     </main>

@@ -1,10 +1,14 @@
 package toolpick.backend.mcp;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -23,12 +27,21 @@ public class ToolPickMcpTools {
     static final String REPOSITORY_NOT_FOUND = "ToolPick에서 저장소를 찾을 수 없습니다.";
     private static final Pattern FULL_NAME = Pattern.compile("[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+");
 
-    private final DemoRankingService rankingService;
-    private final DemoRepositoryDetailService detailService;
+    private final Supplier<List<DemoRankingResponse>> overallRankings;
+    private final Function<String, List<DemoRankingResponse>> categoryRankings;
+    private final Function<String, Optional<DemoRepositoryDetail>> details;
 
+    @Autowired
     public ToolPickMcpTools(DemoRankingService rankingService, DemoRepositoryDetailService detailService) {
-        this.rankingService = rankingService;
-        this.detailService = detailService;
+        this(rankingService::getRankings, rankingService::getRankingsByCategory, detailService::findDetail);
+    }
+
+    ToolPickMcpTools(Supplier<List<DemoRankingResponse>> overallRankings,
+            Function<String, List<DemoRankingResponse>> categoryRankings,
+            Function<String, Optional<DemoRepositoryDetail>> details) {
+        this.overallRankings = overallRankings;
+        this.categoryRankings = categoryRankings;
+        this.details = details;
     }
 
     @McpTool(
@@ -46,8 +59,8 @@ public class ToolPickMcpTools {
     ) {
         String selectedCategory = category == null ? "all" : category;
         List<DemoRankingResponse> items = "all".equals(selectedCategory)
-            ? rankingService.getRankings()
-            : rankingService.getRankingsByCategory(selectedCategory);
+            ? overallRankings.get()
+            : categoryRankings.apply(selectedCategory);
         return new WeeklyRankings(selectedCategory, items);
     }
 
@@ -67,7 +80,7 @@ public class ToolPickMcpTools {
         if (!isRepositoryFullName(fullName)) {
             throw new IllegalArgumentException("저장소 이름은 owner/repository 형식으로 입력하세요.");
         }
-        return detailService.findDetail(fullName).orElseThrow(() ->
+        return details.apply(fullName).orElseThrow(() ->
             new IllegalArgumentException(REPOSITORY_NOT_FOUND));
     }
 
