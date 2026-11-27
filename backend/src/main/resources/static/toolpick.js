@@ -254,7 +254,7 @@ function publishedSearch() {
 }
 
 async function rankingQuestions() {
-    const endpoint = '/api/demo/ranking-questions';
+    const endpoint = snapshotOrigin ? snapshotOrigin + '/api/public/ranking-intent' : '/api/demo/ranking-questions';
     const form = $('ask-form');
     const input = $('ask-question');
     const button = $('ask-submit');
@@ -264,6 +264,7 @@ async function rankingQuestions() {
     const errors = {
         400: '질문을 1자 이상 200자 이하로 입력해 주세요.',
         422: 'ToolPick의 주간 순위에 대해 질문해 주세요. 예를 들어 “이번 주 보안 도구 순위는?”이라고 물어볼 수 있습니다.',
+        429: 'AI 질문이 일시적으로 많습니다. 잠시 후 다시 물어보거나 개발 도구 검색을 이용해 주세요.',
         503: '현재 AI 질문을 사용할 수 없습니다. 전체 주간 순위에서 도구를 살펴보세요.'
     };
     const retryMessage = '순위를 가져오지 못했습니다. 잠시 뒤 다시 질문해 주세요.';
@@ -317,8 +318,8 @@ async function rankingQuestions() {
     showTopics();
     if (snapshotOrigin) {
         document.querySelector('.topic-help').textContent = '카테고리를 선택하면 해당 주간 순위를 열어요.';
+        $('public-ask-scope').hidden = false;
         publishedSearch();
-        return;
     }
     form.hidden = false;
 
@@ -344,19 +345,26 @@ async function rankingQuestions() {
         status.setAttribute('role', 'status');
         panel.append(status);
         try {
-            const url = endpoint + '/repository?' + new URLSearchParams({ name: fullName });
-            const response = await fetch(url, {
-                headers: { Accept: 'application/json' },
-                signal: request.signal
-            });
+            let detail;
+            if (snapshotOrigin) {
+                const { details } = await getSnapshot();
+                if (Object.hasOwn(details, fullName)) detail = details[fullName];
+            } else {
+                const url = endpoint + '/repository?' + new URLSearchParams({ name: fullName });
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    signal: request.signal
+                });
+                if (response.status !== 404) {
+                    if (!response.ok) throw new Error('Repository lookup failed');
+                    detail = await response.json();
+                }
+            }
             if (request.signal.aborted) return;
-            if (response.status === 404) {
+            if (!detail) {
                 status.textContent = 'ToolPick에서 이 저장소를 찾을 수 없습니다.';
                 return;
             }
-            if (!response.ok) throw new Error('Repository lookup failed');
-            const detail = await response.json();
-            if (request.signal.aborted) return;
             if (detail.fullName !== fullName) throw new Error('Unexpected repository');
             status.textContent = labels[detail.categorySlug] || detail.categorySlug || '미분류';
             panel.append(node('p', 'description', detail.summaryKo || '저장된 한국어 요약이 없습니다.'));
@@ -391,19 +399,28 @@ async function rankingQuestions() {
         pending = true;
         button.disabled = true;
         results.setAttribute('aria-busy', 'true');
-        message.textContent = '주간 순위를 조회하고 있습니다.';
+        message.textContent = snapshotOrigin
+            ? '질문을 확인하고 있습니다. 첫 요청은 시간이 걸릴 수 있습니다.'
+            : '주간 순위를 조회하고 있습니다.';
         try {
             const response = await fetch(endpoint, {
                 method: 'POST',
-                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-                body: JSON.stringify({ question })
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': snapshotOrigin ? 'text/plain;charset=UTF-8' : 'application/json'
+                },
+                body: snapshotOrigin ? question : JSON.stringify({ question }),
+                signal: snapshotOrigin ? AbortSignal.timeout(75_000) : undefined
             });
             if (!response.ok) {
                 message.textContent = errors[response.status] || retryMessage;
                 return;
             }
-            const { category, items } = await response.json();
-            if (!Array.isArray(items) || !Object.hasOwn(labels, category)) throw new Error('Invalid ranking');
+            const responseData = await response.json();
+            const { category } = responseData;
+            if (!Object.hasOwn(labels, category)) throw new Error('Invalid category');
+            const items = snapshotOrigin ? (await getSnapshot()).rankings[category] : responseData.items;
+            if (!Array.isArray(items)) throw new Error('Invalid ranking');
             const title = labels[category] + ' 주간 순위';
             if (!items.length) {
                 message.textContent = title + '에 표시할 저장소가 없습니다. 7일 전 기록과 분석 결과가 있는 후보가 필요합니다.';
@@ -459,6 +476,10 @@ async function rankingQuestions() {
         }
     });
 
+    if (snapshotOrigin) {
+        button.disabled = false;
+        return;
+    }
     try {
         const { enabled } = await getJSON(endpoint);
         button.disabled = enabled !== true;

@@ -557,6 +557,9 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
     background:#fff;
     box-shadow:0 10px 36px #173e2520;
 }
+#home-search:not([hidden]) + #ask-form {
+    margin-top:14px;
+}
 .home-composer label {
     display:block;
     margin:0 0 7px 4px;

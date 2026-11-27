@@ -123,6 +123,15 @@ MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장
 
 ## 웹에서 AI에게 주간 순위 묻기
 
+### 공개 사이트에서 활성화하기
+
+1. Render의 Docker 웹 서비스 `toolpick-personal`의 **Environment**에 `TOOLPICK_PUBLIC_GEMINI_API_KEY`를 등록하고 웹 서비스를 배포합니다. AI Studio의 프로젝트 단위 할당량을 분리하려면 배치와 다른 프로젝트에서 공개 질문용 키를 만듭니다. [Gemini API 키](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini API 할당량](https://ai.google.dev/gemini-api/docs/rate-limits)
+2. `toolpick-public` 홈의 **AI에게 주간 순위 묻기**에서 “이번 주 보안 도구 순위는?”을 입력합니다. 기본 공개 주소를 바꾼 경우 Docker 웹 서비스 환경변수 `TOOLPICK_PUBLIC_SITE_URL`에 경로를 제외한 공개 사이트의 HTTPS 주소를 등록합니다.
+
+Gemini는 질문에 맞는 순위 카테고리만 분류합니다. 순위와 비교 기간, 스타 변화, GitHub 링크, 도구 설명은 공개 게시본에서 가져옵니다. 공개 질문은 서버 인스턴스당 분당 5회까지 Gemini를 호출하며, 키가 아직 설정되지 않았거나 한도에 도달했을 때도 홈 검색과 주간 순위를 이용할 수 있습니다.
+
+### 로컬 MCP로 확인하기
+
 DB 환경변수에 더해 `GEMINI_API_KEY`를 설정하고 위와 같이 `mcp` 프로필로 시작합니다. Eclipse에서는 기존 실행 설정의 **Environment** 탭에 키를 추가한 뒤 서버를 다시 실행합니다.
 
 홈의 **AI에게 주간 순위 묻기**에 “이번 주 보안 도구 중 스타가 많이 늘어난 저장소는?”을 입력합니다. 카테고리에 마우스를 올리거나 키보드로 이동하면 설명을 확인할 수 있고, 선택하면 입력창에 예시 질문이 채워집니다. Gemini가 질문을 카테고리로 분류하면 ToolPick이 로컬 MCP 순위 도구를 호출해 저장소, 스타 증가량, 비교 날짜, GitHub 링크를 표시합니다.

@@ -102,6 +102,18 @@ class GeminiClientRetryTest {
     }
 
     @Test
+    void publicQuestionsDoNotRetryServiceUnavailable() {
+        mockServer.expect(requestTo(GEMINI_URL))
+            .andExpect(method(HttpMethod.POST))
+            .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThrows(HttpServerErrorException.ServiceUnavailable.class,
+            () -> geminiClient.generateTextOnce("공개 질문 테스트"));
+
+        mockServer.verify();
+    }
+
+    @Test
     void tooManyRequests_doesNotRetry() {
         // 429 오류는 한 번만 반환하도록 설정합니다.
         mockServer.expect(requestTo(GEMINI_URL))

@@ -1,5 +1,7 @@
 package toolpick.backend.integration;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -7,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
@@ -49,6 +52,13 @@ public class GeminiClient {
         this.restClient = restClient;
     }
 
+    public static GeminiClient forPublicQuestions(String apiKey) {
+        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        var requestFactory = new JdkClientHttpRequestFactory(http);
+        requestFactory.setReadTimeout(Duration.ofSeconds(8));
+        return new GeminiClient(apiKey, RestClient.builder().requestFactory(requestFactory).build());
+    }
+
     public boolean isConfigured() {
         return apiKey != null && !apiKey.isBlank();
     }
@@ -60,7 +70,14 @@ public class GeminiClient {
      * 잠시 기다린 후 최대 2회 재시도합니다.
      */
     public String generateText(String prompt) {
+        return generateText(prompt, MAX_ATTEMPTS);
+    }
 
+    public String generateTextOnce(String prompt) {
+        return generateText(prompt, 1);
+    }
+
+    private String generateText(String prompt, int maxAttempts) {
         if (!isConfigured()) {
             throw new IllegalStateException(
                 "GEMINI_API_KEY 환경변수가 설정되지 않았습니다."
@@ -85,7 +102,7 @@ public class GeminiClient {
             )
         );
 
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> response = restClient.post()
@@ -101,10 +118,10 @@ public class GeminiClient {
             } catch (HttpServerErrorException.ServiceUnavailable e) {
 
                 // 마지막 요청까지 실패하면 기존 배치 실패 처리에 전달합니다.
-                if (attempt == MAX_ATTEMPTS) {
+                if (attempt == maxAttempts) {
                     log.error(
                         "Gemini 503 오류: 총 {}회 요청했지만 복구되지 않았습니다.",
-                        MAX_ATTEMPTS
+                        maxAttempts
                     );
                     throw e;
                 }
@@ -116,7 +133,7 @@ public class GeminiClient {
                     "Gemini 503 오류: {}초 후 재시도합니다. 현재 시도={}/{}",
                     delayMillis / 1_000,
                     attempt,
-                    MAX_ATTEMPTS
+                    maxAttempts
                 );
 
                 try {
