@@ -52,7 +52,7 @@ jobs:
         run: docker build --tag toolpick-web:ci backend
 
       - name: 정적 게시 검증 테스트
-        run: node --test scripts/build-static-site.test.mjs
+        run: node --test scripts/build-static-site.test.mjs scripts/verify-static-publication.test.mjs
 
       - name: 임시 PostgreSQL 및 읽기 계정 준비
         run: |
@@ -117,7 +117,8 @@ jobs:
           test -f static-site/repository.html
           test -f static-site/status.html
           grep -F 'href="/status.html"' static-site/index.html
-          jq -e '.collectedDate == "2026-11-20" and .rankings.security[0].star_change == 24 and
+          jq -e '.collectedDate == "2026-11-20" and (.generatedAt | type == "string") and
+            .rankings.security[0].star_change == 24 and
             .details["sample/tool"].latestDate == .collectedDate and .details["sample/tool"].weeklyChange == 24 and
             .status.latest_snapshot_date == .collectedDate and .status.total_repositories == 1 and
             .status.latest_snapshot_count == 1 and .status.ranking_eligible_count == 1 and

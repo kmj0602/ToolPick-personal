@@ -23,6 +23,8 @@ jobs:
   daily-pipeline:
     name: GitHub 수집 및 AI 분석
     runs-on: ubuntu-latest
+    outputs:
+      collected_date: ${{ steps.batch.outputs.collected_date }}
 
     # 실행이 시작된 후 45분이 지나면 작업을 중단합니다.
     timeout-minutes: 45
@@ -107,6 +109,7 @@ jobs:
           ./mvnw -B clean package -DskipTests
 
       - name: 통합 배치 실행
+        id: batch
         working-directory: backend
         shell: bash
         run: |
@@ -128,19 +131,45 @@ jobs:
           printf '%s\n' '### 일일 통합 배치 실패' '' '실패한 단계와 자세한 내용은 실행 로그에서 확인할 수 있습니다.' >> "$GITHUB_STEP_SUMMARY"
 
   publish-static:
-    name: 정적 순위 갱신 요청
+    name: 정적 게시 요청 및 결과 확인
     needs: daily-pipeline
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
       - name: Render에 정적 사이트 배포 요청
+        id: deploy
         env:
           RENDER_STATIC_DEPLOY_HOOK: ${{ secrets.RENDER_STATIC_DEPLOY_HOOK }}
+          TOOLPICK_EXPECTED_DATE: ${{ needs.daily-pipeline.outputs.collected_date }}
         run: |
+          printf '%s\n' '### 정적 사이트 배포 요청' '' >> "$GITHUB_STEP_SUMMARY"
           if [[ -z "$RENDER_STATIC_DEPLOY_HOOK" ]]; then
-            echo '정적 사이트 배포 훅을 설정하면 일일 배치 성공 후 스냅샷 게시를 요청합니다.' >> "$GITHUB_STEP_SUMMARY"
+            echo '배포 훅이 설정되지 않아 게시 요청과 확인을 건너뛰었습니다.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          curl --fail --silent --show-error --max-time 25 --output /dev/null \
-            --request POST "$RENDER_STATIC_DEPLOY_HOOK"
-          echo 'Render 정적 사이트 갱신을 요청했습니다. 실제 게시 결과는 Render의 Deploys에서 확인하세요.' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$TOOLPICK_EXPECTED_DATE" ]]; then
+            echo '배치에서 수집일을 받지 못해 게시를 요청할 수 없습니다.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          requested_at=$(date +%s%3N)
+          if ! http_status=$(curl --silent --max-time 25 --output /dev/null --write-out '%{http_code}' \
+            --request POST "$RENDER_STATIC_DEPLOY_HOOK") || [[ "$http_status" != 200 && "$http_status" != 202 ]]; then
+            printf 'Render 배포 요청 실패 (HTTP %s)\n' "${http_status:-000}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "requested_at=$requested_at" >> "$GITHUB_OUTPUT"
+          printf 'Render 배포 요청 접수 (HTTP %s) · 기대 수집일 %s\n' \
+            "$http_status" "$TOOLPICK_EXPECTED_DATE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 공개 게시본 확인
+        if: steps.deploy.outputs.requested_at != ''
+        env:
+          TOOLPICK_PUBLIC_SITE_URL: ${{ vars.TOOLPICK_PUBLIC_SITE_URL || 'https://toolpick-public.onrender.com' }}
+          TOOLPICK_EXPECTED_DATE: ${{ needs.daily-pipeline.outputs.collected_date }}
+          TOOLPICK_DEPLOY_REQUESTED_AT: ${{ steps.deploy.outputs.requested_at }}
+        run: node scripts/verify-static-publication.mjs

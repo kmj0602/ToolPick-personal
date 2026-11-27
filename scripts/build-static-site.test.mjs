@@ -62,6 +62,7 @@ test('publishes five static pages, dated repository details and only public stat
     } });
     const published = JSON.parse(await readFile(join(output, 'data/toolpick-snapshot.json'), 'utf8'));
     assert.equal(published.collectedDate, date);
+    assert.equal(new Date(published.generatedAt).toISOString(), published.generatedAt);
     assert.deepEqual(published.status, publicStatus);
     assert.deepEqual(published.rankings.all, [rank]);
     assert.deepEqual(published.rankings.security, [rank]);
