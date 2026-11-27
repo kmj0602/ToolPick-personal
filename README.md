@@ -80,7 +80,7 @@ Neon을 사용한다면 JDBC 주소와 해당 DB 계정 정보로 바꿉니다. 
 
 4. 배포가 완료되면 Render에서 발급한 HTTPS 주소의 홈과 `/rankings.html`을 엽니다. `/actuator/health`가 `UP`인지 확인합니다.
 
-배포 컨테이너는 `deploy` 프로필로 조회 화면을 제공합니다. 수집과 분석은 GitHub Actions 일일 통합 배치에서 실행합니다. AI 질문과 MCP 도구는 아래의 로컬 `mcp` 프로필에서 확인할 수 있습니다. [Render Blueprint](https://render.com/docs/blueprint-spec)
+배포 컨테이너는 `deploy` 프로필로 조회 화면을 제공합니다. 수집과 분석은 GitHub Actions 일일 통합 배치에서 실행합니다. AI 질문과 MCP 연결은 아래 절차에 따라 각각 활성화할 수 있습니다. [Render Blueprint](https://render.com/docs/blueprint-spec)
 
 ## 무료 정적 사이트로 순위, 저장소 상세, 데이터 현황 제공하기
 
@@ -104,6 +104,8 @@ Blueprint 동기화 뒤 Render의 **Resources**에서 정적 서비스 `toolpick
 
 MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장소 상세 정보를 조회할 수 있습니다. 두 도구는 웹 API와 같은 조회 로직을 사용합니다.
 
+### 로컬에서 확인하기
+
 1. 위의 로컬 실행 방법대로 DB 환경변수를 설정합니다. 마이그레이션이 적용된 개발용 DB를 사용합니다.
 2. `backend` 폴더에서 MCP 프로필을 켜고 실행합니다.
 
@@ -119,7 +121,15 @@ MCP를 연결하면 AI 클라이언트에서 ToolPick의 주간 순위와 저장
 | `toolpick_weekly_rankings` | `{"category":"security"}` 또는 전체 순위를 위한 `{}` | 상위 10개 후보, 비교 날짜, 스타 증가량, 한국어 요약, GitHub 링크. 조건을 충족한 후보가 없으면 `items`는 빈 목록입니다. |
 | `toolpick_repository_detail` | `{"fullName":"owner/repository"}` | 저장소의 카테고리, 한국어 요약, 스타 정보, GitHub 링크. 순위 응답의 `full_name` 값을 입력하면 같은 저장소를 조회할 수 있습니다. |
 
-서버는 `mcp` 프로필이 활성화된 경우에만 MCP를 켜고 `127.0.0.1`에 바인딩합니다. Eclipse에서 실행하려면 같은 DB 환경변수와 `SPRING_PROFILES_ACTIVE=mcp`를 설정합니다.
+로컬 `mcp` 프로필은 서버를 `127.0.0.1`에 바인딩합니다. Eclipse에서 실행하려면 같은 DB 환경변수와 `SPRING_PROFILES_ACTIVE=mcp`를 설정합니다.
+
+### Render에서 원격 연결 활성화하기
+
+1. 비밀번호 관리자에서 무작위 토큰을 만듭니다. 32~128자의 영문·숫자·밑줄·하이픈을 사용할 수 있습니다. Render의 `toolpick-personal` 웹 서비스 **Environment**에서 `TOOLPICK_REMOTE_MCP_TOKEN`에 토큰을 저장하고, `TOOLPICK_REMOTE_MCP_ENABLED`를 `true`로 설정한 뒤 웹 서비스를 배포합니다.
+2. MCP Inspector에서 서버를 **Streamable HTTP**로 추가합니다. 주소는 `https://toolpick-personal.onrender.com/mcp`입니다. Inspector의 로컬 프록시를 사용하고 서버 설정의 사용자 지정 헤더에 `Authorization`을 추가합니다. 값에는 `Bearer ` 뒤에 같은 토큰을 붙입니다. 토큰은 GitHub 파일이나 내보낸 설정에 저장하지 마세요. [MCP Inspector 서버 설정](https://github.com/modelcontextprotocol/inspector/blob/main/docs/mcp-server-configuration.md)
+3. **Tools → List Tools**에서 두 읽기 전용 도구가 보이는지 확인합니다. `toolpick_weekly_rankings`에 `security`를 입력하고, 결과의 `full_name`을 `toolpick_repository_detail`의 `fullName`에 넣어 한국어 요약·스타 변화·날짜를 확인합니다.
+
+원격 연결은 기본적으로 비활성입니다. 활성화하면 사용자 지정 `Authorization` 헤더를 지원하는 클라이언트에서 연결할 수 있습니다. 키 누락 또는 불일치는 401로 응답하고 서버에 토큰이 등록되지 않았으면 503으로 응답합니다. 원격 MCP는 Neon의 최신 조회 결과를 사용하므로 정적 게시가 진행 중일 때 공개 화면과 수집일이 다를 수 있습니다.
 
 ## 웹에서 AI에게 주간 순위 묻기
 
