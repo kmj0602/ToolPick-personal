@@ -71,6 +71,9 @@ test('publishes five static pages, dated repository details and only public stat
     assert.deepEqual(published.discovery, discovery);
     assert.deepEqual(published.details, details);
     assert.deepEqual(names.sort(), Object.keys(details).sort());
+    const home = await readFile(join(output, 'index.html'), 'utf8');
+    assert.ok(home.includes('id="home-search"'));
+    assert.ok(home.includes('id="home-search-results"'));
     for (const page of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html']) {
         const html = await readFile(join(output, page), 'utf8');
         assert.ok(html.includes('name="toolpick-archive-origin" content="' + origin + '"'));

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="GitHub 저장소의 주간 스타 변화와 한국어 요약으로 개발 도구를 찾아보세요.">
     <title>ToolPick | 개발 도구 찾기</title>
-    <link rel="stylesheet" href="/toolpick.css?v=6">
-    <script src="/toolpick.js?v=7" defer></script>
+    <link rel="stylesheet" href="/toolpick.css?v=7">
+    <script src="/toolpick.js?v=8" defer></script>
 </head>
 <body data-page="home">
     <header class="top">
@@ -24,12 +24,22 @@
             <section class="home-hero" aria-labelledby="home-title">
                 <h1 id="home-title">이번 주 주목할<br><em>개발 도구</em>를 찾아보세요.</h1>
                 <p class="home-intro">GitHub 스타가 많이 늘어난 도구를 찾아 한국어 요약으로 살펴보세요.</p>
-                <form id="ask-form" class="home-composer">
+                <form id="home-search" class="home-composer" action="/" role="search" hidden>
+                    <label for="home-query">개발 도구 검색</label>
+                    <div class="home-field">
+                        <input id="home-query" type="search" name="q" maxlength="200"
+                               placeholder="예: 테스트, 배포, owner/repository" aria-describedby="home-search-scope">
+                        <button id="home-search-submit" class="primary home-submit" type="submit">검색</button>
+                    </div>
+                    <p id="home-search-scope" class="ask-status">주간 순위와 신규 발견에 게시된 저장소의 이름·한국어 요약을 검색합니다.</p>
+                    <p id="home-search-status" class="ask-status" role="status"></p>
+                </form>
+                <form id="ask-form" class="home-composer" hidden>
                     <label for="ask-question">AI에게 주간 순위 묻기</label>
                     <div class="home-field">
                         <input id="ask-question" type="text" name="question" required maxlength="200"
                                placeholder="이번 주 보안 도구 순위는?" aria-describedby="ask-status">
-                        <button id="ask-submit" class="primary ask-submit" type="submit" disabled>물어보기 <span aria-hidden="true">↑</span></button>
+                        <button id="ask-submit" class="primary home-submit" type="submit" disabled>물어보기 <span aria-hidden="true">↑</span></button>
                     </div>
                     <p id="ask-status" class="ask-status" role="status"></p>
                 </form>
@@ -46,6 +56,13 @@
                 </div>
             </aside>
         </div>
+        <section id="search-answer" class="home-answer" aria-labelledby="search-answer-title" hidden>
+            <header class="answer-header">
+                <h2 id="search-answer-title" tabindex="-1">검색 결과</h2>
+                <p id="home-search-count" class="hint" role="status"></p>
+            </header>
+            <ul id="home-search-results" class="panel list search-results"></ul>
+        </section>
         <section id="ask-answer" class="home-answer" aria-labelledby="answer-title" hidden>
             <header class="answer-header">
                 <h2 id="answer-title">주간 순위</h2>

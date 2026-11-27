@@ -69,10 +69,14 @@ function getSnapshot() {
     });
     return snapshotRequest;
 }
-function detailURL(name, from, category) {
+function detailURL(name, from, { category, searchQuery } = {}) {
     const params = new URLSearchParams({ name, from });
     if (category && category !== 'all') params.set('category', category);
+    if (searchQuery) params.set('q', searchQuery);
     return '/repository.html?' + params;
+}
+function cleanSearchQuery(value) {
+    return (value ?? '').trim().slice(0, 200);
 }
 function todayKST() {
     const parts=new Intl.DateTimeFormat('en-CA', {
@@ -130,7 +134,7 @@ async function ranking() {
         for (const { item, i } of filtered) {
             const li=node('li');
             const a=node('a','row');
-            a.href=detailURL(item.full_name, 'ranking', category);
+            a.href=detailURL(item.full_name, 'ranking', { category });
             const rank=node('span','rank',String(i+1).padStart(2,'0'));
             const body=node('div');
             body.append(node('div','name',item.full_name),node('p','description',item.summary_ko||'한국어 요약이 없습니다.'),node('div','meta',labels[item.category_slug]||item.category_slug||'미분류'),node('span','row-action','상세 보기 →'));
@@ -165,6 +169,90 @@ async function ranking() {
     drawFilters();
     load();
 }
+function publishedSearch() {
+    const form = $('home-search');
+    const input = $('home-query');
+    const button = $('home-search-submit');
+    const message = $('home-search-status');
+    const answer = $('search-answer');
+    const results = $('home-search-results');
+    const date = $('home-snapshot-date');
+    const normalize = value => value.normalize('NFKC').toLowerCase();
+
+    async function render(query, focusResults = false) {
+        answer.hidden = true;
+        results.replaceChildren();
+        message.textContent = '';
+        if (!query) return;
+
+        button.disabled = true;
+        message.textContent = '게시된 저장소를 검색하는 중입니다.';
+        try {
+            const { details, collectedDate } = await getSnapshot();
+            date.textContent = '마지막 수집일 ' + collectedDate;
+            const normalized = normalize(query);
+            const terms = normalized.split(/\s+/);
+            const matches = Object.values(details).map(detail => {
+                const name = normalize(detail.fullName);
+                const text = name + ' ' + normalize(detail.summaryKo ?? '');
+                const priority = name === normalized ? 0 : name.includes(normalized) ? 1 : 2;
+                return { detail, text, priority };
+            }).filter(({ text }) => terms.every(term => text.includes(term)))
+                .sort((a, b) => a.priority - b.priority || a.detail.fullName.localeCompare(b.detail.fullName));
+
+            message.textContent = '';
+            $('home-search-count').textContent = matches.length
+                ? fmt(matches.length) + '개 저장소'
+                : '검색 결과가 없습니다. 다른 저장소 이름이나 키워드를 입력해 보세요.';
+            results.hidden = matches.length === 0;
+            for (const { detail } of matches) {
+                const row = node('li');
+                const link = node('a', 'row discovery-row');
+                link.href = detailURL(detail.fullName, 'search', { searchQuery: query });
+                const body = node('div');
+                body.append(
+                    node('div', 'name', detail.fullName),
+                    node('div', 'meta', labels[detail.categorySlug] || '미분류'),
+                    node('p', 'description', detail.summaryKo || '한국어 요약이 없습니다.')
+                );
+                const action = node('span', 'row-action', '상세 보기 →');
+                action.setAttribute('aria-hidden', 'true');
+                link.append(body, action);
+                row.append(link);
+                results.append(row);
+            }
+            answer.hidden = false;
+            if (focusResults || location.hash === '#search-answer') {
+                $('search-answer-title').focus({ preventScroll: true });
+                answer.scrollIntoView({ block: 'nearest' });
+            }
+        } catch {
+            message.textContent = '게시된 저장소를 불러오지 못했습니다. 다시 검색해 주세요.';
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    form.hidden = false;
+    date.hidden = false;
+    getSnapshot().then(({ collectedDate }) => {
+        date.textContent = '마지막 수집일 ' + collectedDate;
+    }).catch(() => {
+        date.textContent = '게시된 수집일을 확인하지 못했습니다.';
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (button.disabled) return;
+        const query = cleanSearchQuery(input.value);
+        input.value = query;
+        const url = query ? '/?' + new URLSearchParams({ q: query }) : '/';
+        history.replaceState(null, '', url);
+        render(query, true);
+    });
+    input.value = cleanSearchQuery(new URLSearchParams(location.search).get('q'));
+    render(input.value);
+}
+
 async function rankingQuestions() {
     const endpoint = '/api/demo/ranking-questions';
     const form = $('ask-form');
@@ -228,18 +316,11 @@ async function rankingQuestions() {
     };
     showTopics();
     if (snapshotOrigin) {
-        form.hidden = true;
         document.querySelector('.topic-help').textContent = '카테고리를 선택하면 해당 주간 순위를 열어요.';
-        const snapshotDate = $('home-snapshot-date');
-        snapshotDate.hidden = false;
-        try {
-            const { collectedDate } = await getSnapshot();
-            snapshotDate.textContent = '마지막 수집일 ' + collectedDate;
-        } catch {
-            snapshotDate.textContent = '게시된 수집일을 확인하지 못했습니다.';
-        }
+        publishedSearch();
         return;
     }
+    form.hidden = false;
 
     function closeDetails() {
         if (!openDetails) return;
@@ -454,17 +535,21 @@ async function detail() {
     const query = new URLSearchParams(location.search);
     const name = query.get('name');
     const from = query.get('from');
+    const searchQuery = cleanSearchQuery(query.get('q'));
+    const category = query.get('category');
     const back = $('back');
     const box = $('detail');
 
     if (from === 'discovery') {
         back.href = '/discovery.html';
         back.textContent = '← 신규 발견으로 돌아가기';
-    } else if (from === 'home') {
+    } else if (from === 'search' && snapshotOrigin && searchQuery) {
+        back.href = '/?' + new URLSearchParams({ q: searchQuery }) + '#search-answer';
+        back.textContent = '← 검색 결과로 돌아가기';
+    } else if (from === 'home' || from === 'search') {
         back.href = '/';
         back.textContent = '← 개발 도구 찾기로 돌아가기';
     } else {
-        const category = query.get('category');
         back.href = Object.hasOwn(labels, category)
             ? '/rankings.html?' + new URLSearchParams({ category })
             : '/rankings.html';
@@ -482,7 +567,7 @@ async function detail() {
             const { details } = await getSnapshot();
             if (!details || !Object.hasOwn(details, name)) {
                 const liveLink = node('a', 'primary', '기존 웹에서 저장소 보기');
-                liveLink.href = snapshotOrigin + detailURL(name, from || 'ranking', query.get('category'));
+                liveLink.href = snapshotOrigin + detailURL(name, from || 'ranking', { category, searchQuery });
                 box.replaceChildren(node('p', 'description', '이 저장소는 현재 게시본에 포함되어 있지 않습니다.'), liveLink);
                 return;
             }
