@@ -51,7 +51,7 @@ async function directory(t) {
     return output;
 }
 
-test('publishes five static pages, dated repository details and only public status counts', async t => {
+test('publishes six static pages, dated repository details and only public status counts', async t => {
     const output = await directory(t);
     const request = api();
     const names = [];
@@ -74,13 +74,18 @@ test('publishes five static pages, dated repository details and only public stat
     const home = await readFile(join(output, 'index.html'), 'utf8');
     assert.ok(home.includes('id="home-search"'));
     assert.ok(home.includes('id="home-search-results"'));
-    for (const page of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html']) {
+    for (const page of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html', 'mcp.html']) {
         const html = await readFile(join(output, page), 'utf8');
         assert.ok(html.includes('name="toolpick-archive-origin" content="' + origin + '"'));
         assert.ok(html.includes('href="/status.html"'));
+        assert.ok(html.includes('href="/mcp.html"'));
     }
+    const mcp = await readFile(join(output, 'mcp.html'), 'utf8');
+    assert.ok(mcp.includes('Authorization: Bearer &lt;접속 토큰&gt;'));
+    assert.ok(mcp.includes('toolpick_weekly_rankings'));
+    assert.ok(mcp.includes('toolpick_repository_detail'));
     assert.deepEqual((await readdir(output)).sort(), [
-        'data', 'discovery.html', 'index.html', 'rankings.html', 'repository.html', 'status.html',
+        'data', 'discovery.html', 'index.html', 'mcp.html', 'rankings.html', 'repository.html', 'status.html',
         'toolpick.css', 'toolpick.js'
     ]);
 });

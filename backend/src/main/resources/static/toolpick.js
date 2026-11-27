@@ -651,6 +651,24 @@ async function detail() {
     }
 }
 
+function mcpGuide() {
+    const endpoint = $('mcp-endpoint');
+    const copy = $('mcp-copy');
+    const message = $('mcp-copy-status');
+    if (snapshotOrigin) endpoint.textContent = snapshotOrigin + '/mcp';
+    if (!navigator.clipboard?.writeText) return;
+
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(endpoint.textContent);
+            message.textContent = 'MCP 주소를 복사했습니다.';
+        } catch {
+            message.textContent = '주소를 선택해 직접 복사해 주세요.';
+        }
+    });
+}
+
 const page=document.body.dataset.page;
 if(page==='home') {
     rankingQuestions();
@@ -662,4 +680,6 @@ if(page==='home') {
     discovery();
 } else if(page==='detail') {
     detail();
+} else if(page==='mcp-guide') {
+    mcpGuide();
 }

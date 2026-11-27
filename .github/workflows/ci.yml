@@ -125,7 +125,9 @@ jobs:
           test -f static-site/discovery.html
           test -f static-site/repository.html
           test -f static-site/status.html
+          test -f static-site/mcp.html
           grep -F 'href="/status.html"' static-site/index.html
+          grep -F 'href="/mcp.html"' static-site/index.html
           jq -e '.collectedDate == "2026-11-20" and (.generatedAt | type == "string") and
             .rankings.security[0].star_change == 24 and
             .details["sample/tool"].latestDate == .collectedDate and .details["sample/tool"].weeklyChange == 24 and
