@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="GitHub 저장소의 주간 스타 변화와 한국어 요약으로 개발 도구를 찾아보세요.">
     <title>ToolPick | 개발 도구 찾기</title>
-    <link rel="stylesheet" href="/toolpick.css?v=7">
-    <script src="/toolpick.js?v=8" defer></script>
+    <link rel="stylesheet" href="/toolpick.css?v=8">
+    <script src="/toolpick.js?v=9" defer></script>
 </head>
 <body data-page="home">
     <header class="top">
@@ -38,9 +38,10 @@
                     <label for="ask-question">AI에게 주간 순위 묻기</label>
                     <div class="home-field">
                         <input id="ask-question" type="text" name="question" required maxlength="200"
-                               placeholder="이번 주 보안 도구 순위는?" aria-describedby="ask-status">
+                               placeholder="이번 주 보안 도구 순위는?" aria-describedby="public-ask-scope ask-status">
                         <button id="ask-submit" class="primary home-submit" type="submit" disabled>물어보기 <span aria-hidden="true">↑</span></button>
                     </div>
+                    <p id="public-ask-scope" class="ask-status" hidden>Gemini가 질문을 분류하면 ToolPick이 게시된 순위를 보여줍니다.</p>
                     <p id="ask-status" class="ask-status" role="status"></p>
                 </form>
                 <a class="home-text-link" href="/rankings.html">전체 주간 순위 보기 <span aria-hidden="true">→</span></a>

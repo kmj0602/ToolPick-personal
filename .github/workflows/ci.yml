@@ -37,7 +37,7 @@ jobs:
       - name: 빌드 및 테스트
         run: >-
           bash ./mvnw -B -ntp verify
-          -Dtest=DailyPipelineBatchTest,GitHubGraphQlErrorTest,RepositoryAnalysisBatchTest,GeminiClientRetryTest,BatchExecutionServiceTest,RepositoryAnalysisQualityTest,toolpick.backend.service.GitHubCollectionServiceTest,ToolPickMcpHttpTest
+          -Dtest=DailyPipelineBatchTest,GitHubGraphQlErrorTest,RepositoryAnalysisBatchTest,GeminiClientRetryTest,BatchExecutionServiceTest,RepositoryAnalysisQualityTest,toolpick.backend.service.GitHubCollectionServiceTest,ToolPickMcpHttpTest,PublicRankingQuestionControllerTest
 
   deployment-smoke:
     name: 배포 이미지 및 PostgreSQL 확인
@@ -107,6 +107,14 @@ jobs:
             jq -e '.total_repositories == 1 and .ranking_eligible_count == 1'
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/mcp")" = 404
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/demo/ranking-questions")" = 404
+          curl --silent --show-error --output /dev/null --dump-header public-ai.headers \
+            -H 'Origin: https://toolpick-public.onrender.com' -H 'Content-Type: text/plain' \
+            --data 'weekly rankings' "$base/api/public/ranking-intent"
+          grep -E 'HTTP/1.1 503' public-ai.headers
+          grep -iF 'Access-Control-Allow-Origin: https://toolpick-public.onrender.com' public-ai.headers
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            -H 'Origin: https://example.org' -H 'Content-Type: text/plain' \
+            --data 'weekly rankings' "$base/api/public/ranking-intent")" = 403
 
       - name: 실제 조회 API로 정적 사이트 생성
         run: |
