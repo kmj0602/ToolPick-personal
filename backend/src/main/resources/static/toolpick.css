@@ -785,3 +785,74 @@ body[data-page="discovery"] .discovery-retry:disabled { cursor:default; }
 @media (prefers-reduced-motion:reduce) {
     .topic-button,.topic-arrow {transition:none}
 }
+
+.mcp-guide-grid {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:18px;
+}
+.mcp-guide-panel {
+    padding:clamp(18px,3vw,28px);
+}
+.mcp-guide-panel h2,.mcp-guide-help h2 {
+    margin:0 0 10px;
+    font-size:20px;
+}
+.mcp-guide-panel p,.mcp-guide-help {
+    color:var(--muted);
+}
+.mcp-guide-panel,.mcp-guide-help {
+    word-break:keep-all;
+}
+.mcp-guide-settings {
+    margin:18px 0;
+    padding:14px 16px;
+    background:var(--wash);
+    border:1px solid var(--line);
+    border-radius:12px;
+}
+.mcp-guide-settings dt {
+    color:var(--muted);
+    font-size:13px;
+    font-weight:700;
+}
+.mcp-guide-settings dd {
+    margin:2px 0 12px;
+}
+.mcp-guide-settings dd:last-child {
+    margin-bottom:0;
+}
+.mcp-endpoint {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px 12px;
+}
+.mcp-guide-grid code,.mcp-guide-help code {
+    overflow-wrap:anywhere;
+}
+#mcp-copy-status {
+    margin:5px 0 0;
+}
+#mcp-copy-status:empty {
+    margin:0;
+}
+.mcp-guide-steps,.mcp-guide-help ul {
+    padding-inline-start:22px;
+}
+.mcp-guide-steps li,.mcp-guide-help li {
+    margin-bottom:9px;
+}
+.mcp-doc-link {
+    color:var(--accent);
+    text-decoration:underline;
+    text-underline-offset:3px;
+}
+.mcp-guide-help {
+    margin:26px 0 34px;
+}
+@media (max-width:760px) {
+    .mcp-guide-grid {
+        grid-template-columns:1fr;
+    }
+}

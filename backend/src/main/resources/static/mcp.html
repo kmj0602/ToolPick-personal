@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="ToolPick의 원격 MCP에 연결하고 주간 순위와 저장소 상세를 조회하는 방법입니다.">
+    <title>MCP 연결 | ToolPick</title>
+    <link rel="stylesheet" href="/toolpick.css?v=9">
+    <script src="/toolpick.js?v=10" defer></script>
+</head>
+<body data-page="mcp-guide">
+    <header class="top">
+        <div class="wrap nav">
+            <a class="logo" href="/">Tool<span>Pick</span></a>
+            <nav class="navlinks" aria-label="주요 메뉴">
+                <a href="/rankings.html">주간 순위</a>
+                <a href="/discovery.html">신규 발견</a>
+                <a href="/status.html">데이터 현황</a>
+                <a href="/mcp.html" aria-current="page">MCP 연결</a>
+            </nav>
+        </div>
+    </header>
+    <main class="wrap">
+        <section class="hero" aria-labelledby="mcp-title">
+            <h1 id="mcp-title">ToolPick MCP 연결</h1>
+            <p>MCP 클라이언트에서 ToolPick의 주간 순위와 저장소 상세를 읽을 수 있습니다.</p>
+        </section>
+        <div class="mcp-guide-grid">
+            <section class="panel mcp-guide-panel" aria-labelledby="mcp-connect-title">
+                <h2 id="mcp-connect-title">연결 설정</h2>
+                <p>연결하려면 운영자가 발급한 접속 토큰이 필요합니다.</p>
+                <dl class="mcp-guide-settings">
+                    <dt>연결 방식</dt>
+                    <dd>Streamable HTTP</dd>
+                    <dt>서버 주소</dt>
+                    <dd>
+                        <div class="mcp-endpoint">
+                            <code id="mcp-endpoint">https://toolpick-personal.onrender.com/mcp</code>
+                            <button id="mcp-copy" class="primary" type="button" hidden>주소 복사</button>
+                        </div>
+                        <p id="mcp-copy-status" class="hint" role="status"></p>
+                    </dd>
+                    <dt>사용자 지정 헤더</dt>
+                    <dd><code>Authorization: Bearer &lt;접속 토큰&gt;</code></dd>
+                </dl>
+                <p>MCP Inspector의 서버 <strong>Settings</strong>에서 헤더를 추가하세요. 연결 모드가 표시되면 <strong>Via Proxy</strong>를 선택합니다.</p>
+                <a class="mcp-doc-link" href="https://github.com/modelcontextprotocol/inspector/blob/main/docs/mcp-server-configuration.md">MCP Inspector 설정 문서 ↗</a>
+            </section>
+            <section class="panel mcp-guide-panel" aria-labelledby="mcp-tools-title">
+                <h2 id="mcp-tools-title">두 도구 확인하기</h2>
+                <ol class="mcp-guide-steps">
+                    <li>연결한 서버의 <strong>Tools → List Tools</strong>에서 도구 두 개를 확인합니다.</li>
+                    <li>
+                        <code>toolpick_weekly_rankings</code>에 <code>category</code> 값으로
+                        <code>security</code> 또는 <code>all</code>을 넣고 <strong>Execute Tool</strong>을 누릅니다.
+                        결과의 <code>full_name</code>과 7일간 스타 변화를 확인합니다.
+                    </li>
+                    <li>
+                        <code>toolpick_repository_detail</code>의 <code>fullName</code>에
+                        앞에서 받은 저장소 이름을 넣고 실행합니다. 한국어 요약, 수집일, GitHub 링크가 표시됩니다.
+                    </li>
+                </ol>
+                <p>공개 사이트는 일일 게시본을, MCP는 서버의 최신 조회 결과를 사용합니다. 수집일을 비교하면 기준을 확인할 수 있습니다.</p>
+            </section>
+        </div>
+        <section class="mcp-guide-help" aria-labelledby="mcp-help-title">
+            <h2 id="mcp-help-title">연결이 안 될 때</h2>
+            <ul>
+                <li><strong>401</strong> — 헤더에 <code>Bearer</code>와 토큰 사이 공백이 있는지, 토큰이 맞는지 확인합니다.</li>
+                <li><strong>403</strong> — Inspector의 프록시를 통해 연결하고 있는지 확인합니다.</li>
+                <li><strong>404 또는 503</strong> — 운영자에게 원격 MCP 활성화와 서버 상태를 확인합니다.</li>
+            </ul>
+        </section>
+    </main>
+    <footer class="wrap home-footer">
+        <span>ToolPick</span>
+        <span>GitHub 저장소의 7일간 스타 변화 기준</span>
+    </footer>
+</body>
+</html>

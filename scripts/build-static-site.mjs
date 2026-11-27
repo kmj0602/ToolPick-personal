@@ -138,7 +138,7 @@ export async function buildStaticSite({
     const origin = apiOrigin(inputOrigin);
     const snapshot = await collectSnapshot(origin, request);
     await mkdir(join(output, 'data'), { recursive: true });
-    for (const file of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html']) {
+    for (const file of ['index.html', 'rankings.html', 'discovery.html', 'repository.html', 'status.html', 'mcp.html']) {
         const html = await readFile(join(source, file), 'utf8');
         const published = html.replace('</head>', `    <meta name="toolpick-archive-origin" content="${origin}">\n</head>`);
         await writeFile(join(output, file), published);
